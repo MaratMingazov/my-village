@@ -22,7 +22,7 @@ const flower = (r: Random): Part[] => {
   const color = of(r, PETALS);
   return Array.from({ length: 4 }, () => {
     const x = (r() - .5) * .34, z = (r() - .5) * .34, h = .09 + r() * .07;
-    return [P('blade', x, h / 2, z, .014, h, .014, '#7fb04c', { sway: .1, kind: 'grass' }), P('gem', x, h, z, .036, .026, .036, color, { sway: .1 })];
+    return [P('blade', x, h / 2, z, .014, h, .014, '#7fb04c', { sway: .1, kind: 'grass', snow: -1 }), P('gem', x, h, z, .036, .026, .036, color, { sway: .1, snow: -1 })];
   }).flat();
 };
 const boulder = (r: Random) => [P('gem', 0, .07, 0, .14 + r() * .12, .13, .13, of(r, STONE)), P('gem', .17, .04, .07, .08, .07, .09, of(r, STONE))];

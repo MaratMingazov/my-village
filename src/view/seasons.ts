@@ -1,6 +1,6 @@
 // Seasons of the year: what color the ground and the plants have now and how much snow lies. Follows the days, never affects the game.
 // Models are made in their summer colors. Parts with a kind (kind: 'grass' and so on) change it with the season,
-// parts with snow: 1 are only there in winter.
+// parts with snow: 1 are only there in winter, parts with snow: -1 only in the rest of the year.
 import * as THREE from 'three';
 
 export const SEASON_DAYS = 3; // days in a season. A day is like a month, so a year has twelve
@@ -16,7 +16,7 @@ const TILES: Colors = {
   // grass, bush, tree
   '#93b757': ['#a39a48', '#a9bba9', '#8bc04f'], '#7fa84f': ['#978d45', '#9aae9b', '#78b04c'], '#6b9a4c': ['#897e40', '#8aa08c', '#68a24b'],
   // meadow and forest floor
-  '#8db453': ['#988f47', '#dbe6f1', '#86bb4b'], '#5f8f45': ['#7d7339', '#93a898', '#5c9743'],
+  '#8db453': ['#988f47', '#dbe6f1', '#86bb4b'], '#5f8f45': ['#7d7339', '#c3d1de', '#5c9743'],
   // wheat, water
   '#dcc06a': ['#e8b548', '#e0d3ab', '#c3c766'], '#5fb0c0': ['#5aa3b4', '#8cc0da', '#62b7c6'],
   // the rim
@@ -29,7 +29,7 @@ const PARTS: Record<string, Colors> = {
   bush: { '#86ab4f': ['#c98f45', '#cdd8dc', '#8abb54'], '#76a04e': ['#b8733f', '#bfccd1', '#7ab150'], '#98b558': ['#d3a54c', '#d9e2e6', '#f0b4c4'] },
   leaves: { '#5f8f4e': ['#c9683f', '#b9c6cc', '#6faa53'], '#6f9d50': ['#e2a044', '#c6d1d6', '#f1b3c3'], '#4f8053': ['#a95a3c', '#afbdc4', '#62a05a'], '#7ba656': ['#e8bd55', '#d0dade', '#f7d3db'],
     '#e2a044': ['#dd8f3c', '#c6d1d6', '#f3b9c6'], '#d98245': ['#cf6a3a', '#b9c6cc', '#eea4b6'], '#e8b957': ['#e6b24d', '#d0dade', '#f7d0d8'], '#cf6f4a': ['#bd5238', '#afbdc4', '#e893a9'] },
-  wheat: { '#e2b64f': ['#dd9f38', '#d8c692', '#a9c25a'], '#d9a941': ['#d29332', '#cdb984', '#9db954'], '#ecc766': ['#e8b04a', '#e2d3a5', '#b7cc66'], '#cfae58': ['#c69748', '#c8b888', '#8fb552'] },
+  wheat: { '#e2b64f': ['#dd9f38', '#cdc4a8', '#a9c25a'], '#d9a941': ['#d29332', '#c3b999', '#9db954'], '#ecc766': ['#e8b04a', '#d8d0b8', '#b7cc66'], '#cfae58': ['#c69748', '#c8b888', '#8fb552'] },
   water: { '#62b4c4': ['#5ca7b8', '#93c8e2', '#66bccb'] },
 };
 const palette = (colors: Colors) => new Map(Object.entries(colors).map(([summer, others]) => [summer, [summer, ...others].map(c => new THREE.Color(c))]));

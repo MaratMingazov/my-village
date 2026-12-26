@@ -59,7 +59,7 @@ export function createThings(parent: THREE.Object3D, seasons: Seasons, fade: { v
         O.updateMatrix();
         const pool = parts.poolFor(part), slot = pool.add();
         pool.write('extra', slot, [part.sway ?? 0, part.snow ?? 0]);
-        return { part, pool, slot, matrix: O.matrix.clone(), vary: part.glow || part.snow ? 0 : (vary() - .5) * .04 };
+        return { part, pool, slot, matrix: O.matrix.clone(), vary: part.glow || part.snow === 1 ? 0 : (vary() - .5) * .04 };
       });
       const standing: Standing = { thing, x, y: 0, z, there: true, age, size: 0, from: 0, target: 0, time: 0, falls: null, leaves: false, until, pieces };
       if (until < Infinity || thing.grows.some(([step]) => step > age)) aging.add(standing);

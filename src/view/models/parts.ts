@@ -6,7 +6,7 @@ interface Options {
   rx?: number; r?: number; tilt?: number; // turns around x, y and z
   sway?: number; // how much the wind bends it
   kind?: string; // changes its color with the seasons, see seasons.ts
-  snow?: 1; // only there in winter
+  snow?: 1 | -1; // 1: only there in winter, -1: never there in winter
   glow?: 1; // shines by itself
   noShadow?: 1;
   anim?: 'smoke' | 'spin'; p?: number; arm?: number; side?: number; // p: where in the movement it starts

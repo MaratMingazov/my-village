@@ -89,7 +89,7 @@ function materialOf({ name, thick, droop, paint, hues }: Sort, fade: { value: nu
         float size = length(modelMatrix[0].xyz), grown = length(modelMatrix[1].xyz); // a young field is a flat one
         // gusts go over the land as waves
         float gust = .5 + .5 * sin(time * 1.15 - foot.x * .75 - foot.z * .4 + 1.2 * sin(foot.z * .5 + foot.x * .2));
-        float high = blade.w * grown * (.72 + .5 * texture2D(noiseTable, foot.xz * .011).r) * ${hues ? '(1. - snow)' : '(1. - .45 * snow)'};
+        float high = blade.w * grown * (.72 + .5 * texture2D(noiseTable, foot.xz * .011).r) * (1. - ${hues ? '1.' : paint === 'wheat' ? '.65' : '.45'} * snow);
         float y = position.y, c = cos(blade.z), s = sin(blade.z);
         vec2 lean = vec2(c, s) * droop + vec2(.88, .47) * (gust * gust * .75 + .12 * sin(time * 3.1 + foot.x * 2.3 + foot.z * 1.7)) * (1. - .7 * snow);
         float far = min(1., length(lean));

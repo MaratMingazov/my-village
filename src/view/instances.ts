@@ -34,8 +34,8 @@ export function prepare<M extends THREE.Material>(material: M, fade: { value: nu
 }
 const windAndSnow = (shader: THREE.WebGLProgramParametersWithUniforms) => {
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute vec2 extra; uniform float time, snow;') // extra: sway, is it snow
-    .replace('#include <begin_vertex>', 'vec3 transformed = position * mix(1., snow, extra.y);')
+    .replace('#include <common>', '#include <common>\nattribute vec2 extra; uniform float time, snow;') // extra: sway, snow (1: only there in winter, -1: never in winter)
+    .replace('#include <begin_vertex>', 'vec3 transformed = position * (extra.y > 0. ? snow : extra.y < 0. ? 1. - snow : 1.);')
     .replace('#include <project_vertex>', `
       vec4 mvPosition = instanceMatrix * vec4(transformed, 1.);
       mvPosition.x += sin(time * 1.1 + instanceMatrix[3].x * .5 + instanceMatrix[3].z * .35) * extra.x * max(0., mvPosition.y);
@@ -113,7 +113,7 @@ export function createParts(parent: THREE.Object3D, fade: { value: number }, cap
   return {
     // moving parts are written every frame, so they are kept apart from those that stand still
     poolFor(p: Part): Pool {
-      const cast = !p.noShadow && !p.glow && !p.snow && p.geo !== 'soil' && p.geo !== 'rock', key = `${p.geo} ${!!p.glow} ${cast} ${!!p.anim}`;
+      const cast = !p.noShadow && !p.glow && p.snow !== 1 && p.geo !== 'soil' && p.geo !== 'rock', key = `${p.geo} ${!!p.glow} ${cast} ${!!p.anim}`;
       let pool = pools.get(key);
       if (!pool) pools.set(key, pool = new Pool(parent, GEO[p.geo], p.glow ? glowing : plain, { extra: 2 }, { cast, receive: !p.glow }, capacity));
       return pool;
