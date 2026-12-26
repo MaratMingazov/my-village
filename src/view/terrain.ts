@@ -15,7 +15,7 @@ const NONE = 4; // no tile there yet: mountains and lakes end before such a side
 export interface Around { next: number[]; left: number[]; right: number[]; mouths: number }
 export const ALONE: Around = { next: Array(6).fill(NONE), left: Array(6).fill(NONE), right: Array(6).fill(NONE), mouths: 0 };
 
-export function lookAround({ island }: Game, place: Place, tile: Tile, turn: number): Around {
+export function lookAround({ island }: Pick<Game, 'island'>, place: Place, tile: Tile, turn: number): Around {
   const at = SIDES.map(i => island.get(keyOf(neighbour(place, (i + turn) % 6))));
   const kind = (i: number, side: number) => { const other = at[i % 6]; return other ? kindOf(other.tile[side % 6]) : NONE; };
   return {

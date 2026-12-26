@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Village: all tiles</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/style.css">
+<style>
+  #labels div { position: fixed; left: 0; top: 0; color: var(--ink); white-space: nowrap; pointer-events: none; font-size: 12px; text-align: center; }
+  #labels div:not(.title) { background: var(--card); padding: 1px 9px; border-radius: 99px; }
+  #labels b { font-size: 14px; }
+  #labels .title { font-size: 18px; }
+  #labels.far span { display: none; }
+</style>
+</head>
+<body>
+<div id="labels"></div>
+<div id="try" hidden></div>
+<script type="module" src="/src/gallery.ts"></script>
+</body>
+</html>
