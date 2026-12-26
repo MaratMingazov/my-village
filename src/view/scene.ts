@@ -58,7 +58,7 @@ export function createScene(onClick: (place: Place, touch: boolean) => void) {
     showSpots: (spots: Spot[], turn: number) => hand.showSpots(spots, turn),
     onFrame: (f: (ms: number) => void) => renderer.setAnimationLoop(f),
     // days: since the beginning of summer. Returns how dark it is, 0..1
-    draw({ dt, time, days, over, turn }: { dt: number; time: number; days: number; over: Spot | null; turn: number }) {
+    draw({ dt, time, days, game, over, turn }: { dt: number; game: Game; time: number; days: number; over: Spot | null; turn: number }) {
       quality.frame();
       WORLD.time.value = time % 3600;
       if (seasons.update(days)) {
@@ -68,9 +68,9 @@ export function createScene(onClick: (place: Place, touch: boolean) => void) {
       }
       controls.target.clampLength(0, island.reach + 4); // the island never gets lost
       controls.update();
-      island.update(dt, time);
+      island.update(dt);
       petals.update(dt);
-      hand.update(dt, time, over, turn, night);
+      hand.update(dt, game, over, turn, night);
       clouds.update(time, island.reach);
       birds.update(time);
       night = daylight.update(days % 1 * 24, time, 0, controls.target);
@@ -80,7 +80,7 @@ export function createScene(onClick: (place: Place, touch: boolean) => void) {
       // Without this, frames without shadows would show old data
       renderer.info.render.frame++;
       renderer.render(scene, camera);
-      stack.draw(renderer, dt, time, turn, controls.getAzimuthalAngle(), night);
+      stack.draw(renderer, dt, turn, controls.getAzimuthalAngle(), night);
       return night;
     },
   };

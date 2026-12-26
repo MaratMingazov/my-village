@@ -31,13 +31,29 @@ test('the same seed gives the same stack', () => {
 });
 
 test('the rules refuse a taken place, a place away from the island and a broken river', () => {
-  const game = newGame(1), place = (q: number, r: number, turn = 0) => apply(game, { type: 'place', player: 1, q, r, turn });
+  // a game whose first tile in hand has a river
+  const seed = Array.from({ length: 50 }, (_, n) => n).find(n => upcoming(newGame(n)).some(side => side.river))!;
+  const game = newGame(seed), place = (q: number, r: number, turn = 0) => apply(game, { type: 'place', player: 1, q, r, turn });
   expect(place(0, 0)).toBe(false);
   expect(place(5, 5)).toBe(false);
   const river = spotsFor(game, upcoming(game)).find(s => s.turns.length < 6)!;
   expect(place(river.q, river.r, SIDES.find(t => !river.turns.includes(t)))).toBe(false);
   expect(game.island.size).toBe(1);
   expect(game.taken).toBe(0);
+});
+
+test('a river may run into a lake, but not into a meadow', () => {
+  const river = { ground: 'meadow', river: true } as const, lake = { ground: 'water', river: false } as const, meadow = { ground: 'meadow', river: false } as const;
+  expect(sidesFit(river, lake) && sidesFit(lake, river) && sidesFit(river, river) && sidesFit(lake, meadow)).toBe(true);
+  expect(sidesFit(river, meadow) || sidesFit(meadow, river)).toBe(false);
+});
+
+test('a tile remembers the step it was placed at', () => {
+  const game = newGame(3);
+  for (let i = 0; i < 5; i++) apply(game, { type: 'step' });
+  const [spot] = spotsFor(game, upcoming(game));
+  apply(game, { type: 'place', player: 1, q: spot.q, r: spot.r, turn: spot.turns[0] });
+  expect(game.island.get(keyOf(spot))!.born).toBe(5);
 });
 
 test('random games never get stuck and never break the rules', () => {

@@ -82,3 +82,8 @@ export function mill(cap: string) {
   ];
 }
 
+// a small bridge along x
+export const bridge = (): Part[] => [
+  ...Array.from({ length: 9 }, (_, i) => { const x = (i - 4) * .155; return P('box', x, .1 - x * x * .13, 0, .14, .045, .5, i % 2 ? '#a98461' : '#b8936e'); }),
+  ...[-1, 1].flatMap(s => [...[-.62, 0, .62].map(x => P('box', x, .16 - x * x * .13, s * .24, .05, .3, .05, '#7c5a42')), ...[-1, 1].map(t => P('box', t * .32, .275, s * .24, .66, .035, .035, '#8a6548', { tilt: -t * .08 }))]),
+];

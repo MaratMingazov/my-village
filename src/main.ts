@@ -6,6 +6,7 @@ import { DAY_LENGTH, START_HOUR } from './view/daylight';
 import { createScene, SHOWN } from './view/scene';
 import { SEASON_DAYS, SEASONS } from './view/seasons';
 
+const STEP = 2.4; // seconds in a step
 const ME = 1; // the player at this computer
 const $ = <T extends HTMLElement>(q: string) => document.querySelector<T>(q)!;
 
@@ -38,6 +39,10 @@ function rotate(by: number) {
   scene.showSpots(spots, facing());
   choose(chosen);
 }
+function pass(steps: number) {
+  while (steps-- > 0) apply(game, { type: 'step' });
+  scene.sync(game);
+}
 function put({ q, r }: Place) {
   if (!apply(game, { type: 'place', player: ME, q, r, turn: facing() })) return;
   scene.sync(game);
@@ -53,23 +58,26 @@ $('#turn').onclick = () => rotate(1);
 $('#place').onclick = () => { if (chosen) put(chosen); };
 
 /* ───────── Clock ───────── */
-let days = START_HOUR / 24, last = 0; // since the beginning of summer
+let days = START_HOUR / 24, last = 0, sinceStep = 0; // days: since the beginning of summer
 scene.sync(game, true);
 takeNext();
 scene.onFrame(ms => {
   const time = ms / 1000, dt = Math.max(0, Math.min(.05, time - last));
   last = time;
   days += dt / DAY_LENGTH;
-  const night = scene.draw({ dt, time, days, over: chosen ?? spotAt(scene.hovered()), turn });
+  sinceStep += dt;
+  if (sinceStep > STEP) { sinceStep -= STEP; pass(1); }
+  const night = scene.draw({ dt, time, days, game, over: chosen ?? spotAt(scene.hovered()), turn });
   document.body.classList.toggle('dark', night > .2);
 });
 
 /* ───────── Trying things out ───────── */
 const setHour = (hour: number) => { days = Math.floor(days) + hour / 24; };
 const setSeason = (n: number) => { days = n * SEASON_DAYS + 1 + days % 1; }; // the middle of the season, at the same hour
-// in the console: village.hour = 20, village.season = 'winter', village.grow(50) places tiles by itself
+// in the console: village.hour = 20, village.season = 'winter', village.grow(50) places tiles by itself, village.skip(30) lets 30 steps pass
 const village = {
   game,
+  skip: pass,
   set hour(h: number) { setHour(h); },
   set season(name: string) { setSeason(SEASONS.indexOf(name)); },
   grow(n: number) {

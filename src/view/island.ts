@@ -1,39 +1,31 @@
 // Draws the tiles that lie on the island.
 import type * as THREE from 'three';
 import type { Game, Placed } from '../game/game';
-import { keyOf, neighbour, opposite, SIDES, toWorld } from '../game/hex';
+import { keyOf, neighbour, SIDES, toWorld } from '../game/hex';
 import { turned } from '../game/tiles';
 import type { Seasons } from './seasons';
+import { lookAround } from './terrain';
 import { createTiles, type Shown } from './tiles';
 
 export function createIsland(scene: THREE.Scene, seasons: Seasons) {
   const tiles = createTiles(scene, seasons, 1024), shown = new Map<string, Shown>();
-  let reach = 0;
-
-  // tells a tile what lies around it, in the order of its own sides
-  function lookAround(game: Game, placed: Placed) {
-    const around = SIDES.map(i => {
-      const side = (i + placed.turn) % 6, other = game.island.get(keyOf(neighbour(placed, side)));
-      return other ? other.tile[opposite(side)].ground : null;
-    });
-    tiles.neighbours(shown.get(keyOf(placed))!, around);
-  }
+  let reach = 0, step = 0;
   return {
     get reach() { return reach; },
     // returns the places of the new tiles
     sync(game: Game, instant = false) {
-      const fresh = [...game.island.values()].filter(placed => !shown.has(keyOf(placed)));
+      for (; step < game.step; step++) tiles.step();
+      const fresh = [...game.island.values()].filter(placed => !shown.has(keyOf(placed))), changed = new Map<string, Placed>();
       for (const placed of fresh) {
-        const { x, z } = toWorld(placed);
-        shown.set(keyOf(placed), tiles.add(turned(placed.tile, 6 - placed.turn), placed.turn, placed.number, x, z, instant));
+        const { x, z } = toWorld(placed), tile = turned(placed.tile, 6 - placed.turn);
+        shown.set(keyOf(placed), tiles.add({ x, z, rot: -placed.turn * Math.PI / 3, tile, around: lookAround(game, placed, tile, placed.turn) }, placed.number, game.step - placed.born, instant));
         reach = Math.max(reach, Math.hypot(x, z));
+        for (const side of SIDES) { const near = game.island.get(keyOf(neighbour(placed, side))); if (near && !fresh.includes(near)) changed.set(keyOf(near), near); }
       }
-      const changed = new Map<string, Placed>();
-      for (const placed of fresh) for (const near of [placed, ...SIDES.map(side => game.island.get(keyOf(neighbour(placed, side))))]) if (near) changed.set(keyOf(near), near);
-      for (const placed of changed.values()) lookAround(game, placed);
+      for (const [key, placed] of changed) { const tile = shown.get(key)!; tiles.surround(tile, lookAround(game, placed, tile.tile, placed.turn)); }
       return fresh.map(toWorld);
     },
     repaint: () => tiles.repaint(),
-    update: (dt: number, time: number) => tiles.update(dt, time),
+    update: (dt: number) => tiles.update(dt),
   };
 }

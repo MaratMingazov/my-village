@@ -1,19 +1,17 @@
-// The top of the tiles: meadow, field and forest floor that flow into each other, rivers and roads. Drawn on the graphics card,
-// which knows what lies on the neighbouring tiles too, so there is no seam between them.
+// The top of the tiles: meadow, forest floor, mountains, rivers and lakes. Drawn on the graphics card, its shape comes from terrain.ts.
 import * as THREE from 'three';
-import { INNER, SIZE } from '../game/hex';
-import type { Ground, Tile } from '../game/tiles';
+import { SIZE } from '../game/hex';
+import type { Tile } from '../game/tiles';
 import { Pool, prepare } from './instances';
-import { END, endsOf, POND, RIVER, ROAD } from './lines';
 import type { Seasons } from './seasons';
+import { KINDS, LAND, NOISE, pack, RIVER, riverEnds, type Around } from './terrain';
 
-const KINDS: Ground[] = ['meadow', 'field', 'forest'];
 // summer colors, the other seasons are in seasons.ts
-const COLORS = { meadow: '#b3c46c', field: '#dcc06a', forest: '#7fa84f', water: '#5fb0c0', road: '#d3bd90', sand: '#cbb98a' };
-export const PAINT = Object.fromEntries(Object.keys(COLORS).map(name => [name, { value: new THREE.Color() }]));
+const COLORS = { meadow: '#b3c46c', forest: '#7fa84f', rock: '#a59b8d', water: '#5fb0c0', sand: '#cbb98a' };
+const PAINT = Object.fromEntries(Object.keys(COLORS).map(name => [name, { value: new THREE.Color() }]));
 export function paintGround(seasons: Seasons) { for (const [name, summer] of Object.entries(COLORS)) seasons.tile(PAINT[name].value, summer); }
 
-const FINE = 7; // how finely a side of the tile is divided, for the slopes of the river banks
+const FINE = 8; // how finely a side of the tile is divided, for the slopes
 const THICK = .5;
 
 function tileGeometry() {
@@ -37,67 +35,39 @@ function tileGeometry() {
 const GEOMETRY = tileGeometry();
 
 const f = (n: number) => n.toFixed(6);
-// the same formulas as in lines.ts
-const SHARED = `
-  float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-  float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-    return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
-  vec2 way(float side) { float a = side * ${f(Math.PI / 3)}; return vec2(cos(a), sin(a)); }
-  float toPath(vec2 p, vec2 ends, float end) {
-    if (ends.x < -.5) return 9.;
-    vec2 d = way(ends.x);
-    if (ends.y < -.5) return length(p - d * max(end, dot(p, d)));
-    float k = mod(ends.y - ends.x + 6., 6.);
-    if (abs(k - 3.) < .5) return abs(d.x * p.y - d.y * p.x);
-    return abs(length(p - way(k < 3. ? ends.x + 1. : ends.x - 1.) * ${f(2 * INNER)}) - ${f(INNER * Math.sqrt(3))});
-  }
-  float toRiver(vec2 p, vec2 w, vec2 ends) {
-    float d = toPath(p, ends, ${f(END.river)});
-    if (ends.x > -.5 && ends.y < -.5) d = min(d, length(p) - ${f(POND - RIVER)});
-    return d + (noise(w * 1.7) - .5) * .16;
-  }`;
 
-function groundShader(shader: THREE.WebGLProgramParametersWithUniforms) {
-  Object.assign(shader.uniforms, PAINT);
+function shape(shader: THREE.WebGLProgramParametersWithUniforms) {
+  Object.assign(shader.uniforms, PAINT, { noiseTable: NOISE });
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>
-      attribute vec3 ownA, ownB, nextA, nextB; attribute vec4 lines;
-      varying vec2 vP, vW; varying float vTop; flat varying vec3 vOwnA, vOwnB, vNextA, vNextB; flat varying vec4 vLines;
-      ${SHARED}`)
+      attribute vec4 grounds; attribute vec3 river;
+      varying vec2 vP, vW; varying float vTop, vHeight; flat varying vec2 vAx, vAz; flat varying vec4 vGrounds; flat varying vec3 vRiver;
+      ${LAND}`)
     .replace('#include <begin_vertex>', `
       vec3 transformed = position;
-      vP = position.xz; vW = (modelMatrix * instanceMatrix * vec4(position, 1.)).xz; vTop = position.y;
-      vOwnA = ownA; vOwnB = ownB; vNextA = nextA; vNextB = nextB; vLines = lines;
-      if (position.y > -.01) transformed.y -= .2 * (1. - smoothstep(${f(RIVER - .08)}, ${f(RIVER + .2)}, toRiver(vP, vW, lines.xy)));`);
+      mat4 place = modelMatrix * instanceMatrix;
+      vP = position.xz; vW = (place * vec4(position, 1.)).xz; vTop = position.y; vHeight = 0.;
+      vAx = place[0].xz; vAz = place[2].xz; vGrounds = grounds; vRiver = river;
+      if (position.y > -.01) transformed.y = vHeight = landAt(vP, vW, vAx, vAz, grounds, river).height;`);
+}
+function color(shader: THREE.WebGLProgramParametersWithUniforms) {
+  shape(shader);
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>
-      uniform vec3 meadow, field, forest, water, road, sand;
-      varying vec2 vP, vW; varying float vTop; flat varying vec3 vOwnA, vOwnB, vNextA, vNextB; flat varying vec4 vLines;
-      ${SHARED}
-      vec3 share; // of meadow, field and forest
-      void count(float kind, vec2 q, vec2 at) {
-        if (kind < -.5) return;
-        vec2 d = q - at; float w = exp(-3.5 * dot(d, d));
-        if (kind < .5) share.x += w; else if (kind < 1.5) share.y += w; else share.z += w;
-      }
+      uniform vec3 meadow, forest, rock, water, sand; uniform float snow;
+      varying vec2 vP, vW; varying float vTop, vHeight; flat varying vec2 vAx, vAz; flat varying vec4 vGrounds; flat varying vec3 vRiver;
+      ${LAND}
       vec3 groundColor() {
         float rough = noise(vW * 5.), wide = noise(vW * .8 + 7.);
-        vec2 q = vP + (vec2(noise(vW * 1.6), noise(vW * 1.6 + 31.)) - .5) * .8;
-        share = vec3(0.);
-        for (int i = 0; i < 3; i++) {
-          float s = float(i);
-          count(vOwnA[i], q, way(s) * ${f(INNER * .72)}); count(vOwnB[i], q, way(s + 3.) * ${f(INNER * .72)});
-          count(vNextA[i], q, way(s) * ${f(INNER * 1.28)}); count(vNextB[i], q, way(s + 3.) * ${f(INNER * 1.28)});
-        }
-        share = pow(share / (share.x + share.y + share.z), vec3(5.));
-        share /= share.x + share.y + share.z;
-        float furrow = .5 + .5 * sin(vP.y * ${f(2 * Math.PI / .34)});
-        vec3 c = meadow * (.93 + .14 * wide) * share.x + field * (.86 + .16 * furrow) * share.y + forest * (.86 + .2 * wide) * share.z;
+        Land land = landAt(vP, vW, vAx, vAz, vGrounds, vRiver);
+        vec4 share = kinds / max(1e-20, dot(kinds, vec4(1.))); // without the emptiness around the island
+        // a mountain is green at its foot, then bare, then white
+        vec3 stone = mix(forest * .95, rock * (.88 + .24 * wide), smoothstep(.12, .42, vHeight + rough * .16));
+        stone = mix(stone, vec3(.9, .94, .98), smoothstep(1.75 - snow * 1.1, 1.85 - snow * 1.1, vHeight + rough * .3));
+        vec3 c = meadow * (.93 + .14 * wide) * share.x + forest * (.86 + .2 * wide) * share.y + stone * share.z + sand * share.w;
         c *= .97 + .06 * rough;
         if (vTop < -.01) return c * .9;
-        float r = toPath(vP, vLines.zw, ${f(END.road)}) + (noise(vW * 3.5) - .5) * .09;
-        c = mix(road * (.94 + .1 * rough), c, smoothstep(${f(ROAD - .03)}, ${f(ROAD + .05)}, r));
-        float w = toRiver(vP, vW, vLines.xy);
+        float w = land.shore;
         c = mix(sand * (.95 + .1 * rough), c, smoothstep(${f(RIVER + .1)}, ${f(RIVER + .2)}, w));
         // water: darker in the middle, a light rim that breathes, slow glints
         vec3 wet = mix(water * .8, water * 1.08, smoothstep(0., ${f(RIVER)}, w));
@@ -109,23 +79,15 @@ function groundShader(shader: THREE.WebGLProgramParametersWithUniforms) {
 }
 
 export function createGround(parent: THREE.Object3D, fade: { value: number }, capacity: number) {
-  const material = prepare(new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }), fade, groundShader, 'ground');
-  const pool = new Pool(parent, GEOMETRY, material, { ownA: 3, ownB: 3, nextA: 3, nextB: 3, lines: 4 }, { cast: false, receive: true }, capacity);
+  const material = prepare(new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true, shadowSide: THREE.DoubleSide }), fade, color, 'ground');
+  const shadow = prepare(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), fade, shape, 'ground shadow'); // mountains throw shadows
+  const pool = new Pool(parent, GEOMETRY, material, { grounds: 4, river: 3 }, { cast: true, receive: true }, capacity, shadow);
   const matrix = new THREE.Matrix4();
   return {
-    add(tile: Tile): number {
-      const slot = pool.add(), own = tile.map(s => KINDS.indexOf(s.ground));
-      pool.write('ownA', slot, own.slice(0, 3));
-      pool.write('ownB', slot, own.slice(3));
-      pool.write('lines', slot, [...endsOf(tile, 'river'), ...endsOf(tile, 'road')]);
-      this.neighbours(slot, Array(6).fill(null));
-      return slot;
-    },
-    // what lies across every side, null: nothing yet
-    neighbours(slot: number, grounds: (Ground | null)[]) {
-      const next = grounds.map(g => g ? KINDS.indexOf(g) : -1);
-      pool.write('nextA', slot, next.slice(0, 3));
-      pool.write('nextB', slot, next.slice(3));
+    add: () => pool.add(),
+    describe(slot: number, tile: Tile, { next, left, right, mouths }: Around) {
+      pool.write('grounds', slot, [tile.map(side => KINDS.indexOf(side.ground)), next, left, right].map(pack));
+      pool.write('river', slot, [...riverEnds(tile), mouths]);
     },
     move(slot: number, x: number, y: number, z: number, rot: number) {
       pool.write('matrix', slot, matrix.makeRotationY(rot).setPosition(x, y, z).elements);

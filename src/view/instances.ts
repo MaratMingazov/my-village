@@ -61,7 +61,7 @@ class Dirty {
 export class Pool {
   mesh: THREE.InstancedMesh;
   private dirty = new Map<string, Dirty>();
-  constructor(private parent: THREE.Object3D, private geometry: THREE.BufferGeometry, private material: THREE.Material, private names: Record<string, number>, private shadow: { cast: boolean; receive: boolean }, private capacity: number) {
+  constructor(private parent: THREE.Object3D, private geometry: THREE.BufferGeometry, private material: THREE.Material, private names: Record<string, number>, private shadow: { cast: boolean; receive: boolean }, private capacity: number, private depth?: THREE.Material) {
     for (const name of ['matrix', 'color', ...Object.keys(names)]) this.dirty.set(name, new Dirty());
     this.mesh = this.create();
   }
@@ -71,6 +71,7 @@ export class Pool {
     const mesh = new THREE.InstancedMesh(geometry, this.material, this.capacity);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * 3).fill(1), 3);
     mesh.count = 0;
+    if (this.depth) mesh.customDepthMaterial = this.depth;
     mesh.castShadow = this.shadow.cast;
     mesh.receiveShadow = this.shadow.receive;
     mesh.frustumCulled = false;

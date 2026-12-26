@@ -1,10 +1,11 @@
 // The tile in hand: the places where it fits and the tile itself, hovering over one of them.
 import * as THREE from 'three';
-import type { Spot } from '../game/game';
+import type { Game, Spot } from '../game/game';
 import { SIZE, toWorld } from '../game/hex';
 import type { Tile } from '../game/tiles';
 import type { Seasons } from './seasons';
-import { createTiles } from './tiles';
+import { lookAround } from './terrain';
+import { createTiles, inStack, type Shown } from './tiles';
 
 const MANY = 2000; // places shown at once
 const O = new THREE.Object3D();
@@ -24,14 +25,15 @@ export function createHand(scene: THREE.Scene, seasons: Seasons) {
   const ghost = new THREE.Group(), goal = new THREE.Vector3(), tiles = createTiles(ghost, seasons, 128);
   ghost.visible = false;
   scene.add(ghost);
-  let angle = 0;
+  let angle = 0, shown: Shown, stood = ''; // stood: where and how the land under the ghost was shaped last
 
   return {
     repaint: () => tiles.repaint(),
     // a different tile is in hand
     take(tile: Tile, number: number) {
       tiles.clear();
-      tiles.add(tile, 0, number, 0, 0, true);
+      shown = tiles.add(inStack(tile), number, 0, true);
+      stood = '';
       ghost.visible = false;
     },
     showSpots(spots: Spot[], turn: number) {
@@ -45,18 +47,23 @@ export function createHand(scene: THREE.Scene, seasons: Seasons) {
       for (const { mesh } of [...now, ...later]) mesh.instanceMatrix.needsUpdate = true;
     },
     // over: the place it hovers over, turn: counted on past 6, so it always turns the short way
-    update(dt: number, time: number, over: Spot | null, turn: number, night: number) {
+    update(dt: number, game: Game, over: Spot | null, turn: number, night: number) {
       for (const { material, opacity } of [...now, ...later]) material.opacity = opacity * (1 - night * .55);
       const f = 1 - Math.exp(-dt * 14);
       angle += (-turn * Math.PI / 3 - angle) * f;
       ghost.rotation.y = angle;
       if (!over) { ghost.visible = false; return; }
       const good = over.turns.includes((turn % 6 + 6) % 6), { x, z } = toWorld(over);
+      const facing = (turn % 6 + 6) % 6, stands = `${over.q},${over.r},${facing}`;
+      if (stands !== stood) {
+        stood = stands;
+        tiles.standAt(shown, { x, z, rot: -facing * Math.PI / 3, around: lookAround(game, over, shown.tile, facing) });
+      }
       goal.set(x, good ? .3 : .8, z);
       if (ghost.visible) ghost.position.lerp(goal, f); else ghost.position.copy(goal);
       ghost.visible = true;
       tiles.fade.value = good ? 1 : .5;
-      tiles.update(dt, time);
+      tiles.update(dt);
     },
   };
 }

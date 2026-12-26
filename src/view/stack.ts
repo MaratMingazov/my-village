@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { SIZE } from '../game/hex';
 import type { Tile } from '../game/tiles';
 import type { Seasons } from './seasons';
-import { createTiles } from './tiles';
+import { createTiles, inStack } from './tiles';
 
 const MARGIN = 14, BIG = 160, SMALL = 92; // pixels
 
@@ -23,10 +23,10 @@ export function createStack(seasons: Seasons, count: number) {
   return {
     repaint() { for (const { tiles } of places) tiles.repaint(); },
     show(next: { tile: Tile; number: number }[]) {
-      next.forEach(({ tile, number }, i) => { places[i].tiles.clear(); places[i].tiles.add(tile, 0, number, 0, 0, true); });
+      next.forEach(({ tile, number }, i) => { places[i].tiles.clear(); places[i].tiles.add(inStack(tile), number, 0, true); });
     },
     // azimuth: where the camera stands, so the tile looks here as it does on the island
-    draw(renderer: THREE.WebGLRenderer, dt: number, time: number, turn: number, azimuth: number, night: number) {
+    draw(renderer: THREE.WebGLRenderer, dt: number, turn: number, azimuth: number, night: number) {
       angle += (-turn * Math.PI / 3 - angle) * (1 - Math.exp(-dt * 14));
       places[0].group.rotation.y = angle;
       camera.position.set(Math.sin(azimuth) * 8, 9, Math.cos(azimuth) * 8);
@@ -42,7 +42,7 @@ export function createStack(seasons: Seasons, count: number) {
       for (const place of places) {
         const size = (place === places[0] ? BIG : SMALL) * k;
         for (const other of places) other.group.visible = other === place;
-        place.tiles.update(dt, time);
+        place.tiles.update(dt);
         renderer.setViewport(x, MARGIN, size, size);
         renderer.setScissor(x, MARGIN, size, size);
         renderer.clearDepth();
