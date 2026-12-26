@@ -4,6 +4,7 @@ import { seedOf } from '../game/random';
 import type { Tile } from '../game/tiles';
 import { dress, slab, stump, type Thing } from './dress';
 import { createGround } from './ground';
+import { createMeadow, grassOf, type Field } from './meadow';
 import type { Seasons } from './seasons';
 import { ALONE, landAt, type Around, type Site } from './terrain';
 import { createThings, type Standing } from './things';
@@ -12,11 +13,11 @@ const SETTLE = 1.6; // seconds until a new tile and its trees come to rest
 const REPAINT = 25; // tiles that get new colors in one frame when the season changes
 const STUMPS = 7; // steps until the stumps of a cut forest are gone
 
-export interface Shown extends Site { number: number; settled: number; ground: number; things: Map<string, Standing> }
+export interface Shown extends Site { number: number; settled: number; ground: number; field: Field; things: Map<string, Standing> }
 export const inStack = (tile: Tile): Site => ({ x: 0, z: 0, rot: 0, tile, around: ALONE });
 
 export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: number, thin = false) { // thin: without the deep ground below, to lie in a stack
-  const fade = { value: 1 }, ground = createGround(parent, fade, Math.ceil(capacity / 8)), things = createThings(parent, seasons, fade, capacity);
+  const fade = { value: 1 }, ground = createGround(parent, fade, Math.ceil(capacity / 8)), things = createThings(parent, seasons, fade, capacity), meadow = createMeadow(parent, fade);
   let all: Shown[] = [], queue: Shown[] = [];
   const settling = new Set<Shown>();
 
@@ -24,6 +25,7 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
   function settle(tile: Shown) {
     const t = tile.settled, lift = t < SETTLE ? .3 * Math.exp(-7 * t) * Math.cos(9 * t) : 0;
     ground.move(tile.ground, tile.x, lift, tile.z, tile.rot);
+    meadow.move(tile.field, tile.x, lift, tile.z, tile.rot);
     for (const [name, standing] of tile.things) {
       const q = t - .12 - Math.hypot(standing.thing.x, standing.thing.z) * .12;
       things.draw(standing, lift, t < SETTLE && q > 0 && name !== 'soil' ? .2 * Math.exp(-4 * q) * Math.sin(11 * q) : 0);
@@ -32,6 +34,7 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
   // puts everything on the ground as it lies now, and hides what would stand in the water or on the wrong ground
   function level(tile: Shown, instant: boolean) {
     ground.describe(tile.ground, tile.tile, tile.around);
+    meadow.level(tile.field, tile);
     for (const [name, standing] of tile.things) {
       const land = landAt(tile, standing.thing.x, standing.thing.z);
       things.put(standing, name === 'soil' ? 0 : land.height, standing.thing.stands(land), instant);
@@ -49,7 +52,7 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
     fade,
     // site.tile: as it lies in the stack, number: its place there, age: in steps
     add(site: Site, number: number, age: number, instant: boolean): Shown {
-      const tile: Shown = { ...site, number, settled: instant ? SETTLE : 0, ground: ground.add(), things: new Map() };
+      const tile: Shown = { ...site, number, settled: instant ? SETTLE : 0, ground: ground.add(), field: meadow.add(grassOf(number), age), things: new Map() };
       for (const [name, thing] of dress(site.tile, number)) stand(tile, name, thin && name === 'soil' ? slab(thing) : thing, age);
       all.push(tile);
       if (!instant) settling.add(tile);
@@ -74,7 +77,9 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
         stand(tile, `stump ${name}`, { ...stump(thing), stands: () => true }, 0, STUMPS + Math.floor(Math.random() * 4));
       }
       for (const [name, thing] of now) if (!tile.things.has(name)) stand(tile, name, thing, 0);
-      Object.assign(tile, { tile: next, around });
+      meadow.remove(tile.field);
+      Object.assign(tile, { tile: next, around, field: meadow.add(grassOf(tile.number), 0, 0) });
+      meadow.move(tile.field, tile.x, 0, tile.z, tile.rot);
       level(tile, false);
     },
     // for a set that is moved around as a whole: where it is in the world, so the land has the right shape
@@ -85,8 +90,16 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
       Object.assign(tile, { x, z, rot });
       settle(tile);
     },
-    step: () => things.step(),
-    clear() { ground.clear(); things.clear(); all = []; queue = []; settling.clear(); },
+    step() { things.step(); meadow.step(); },
+    // another kind of grass was chosen
+    regrow() {
+      for (const tile of all) {
+        const { age } = tile.field;
+        this.cover(tile, tile.tile, tile.around);
+        tile.field.age = age;
+      }
+    },
+    clear() { ground.clear(); things.clear(); meadow.clear(); all = []; queue = []; settling.clear(); },
     // the season has changed
     repaint() { queue = [...all]; },
     update(dt: number) {
@@ -97,6 +110,7 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
       }
       for (const tile of queue.splice(0, REPAINT)) for (const standing of tile.things.values()) things.paint(standing);
       things.update(dt);
+      meadow.update(dt);
       ground.flush();
     },
   };

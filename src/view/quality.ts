@@ -1,9 +1,9 @@
 // How much the device can draw. Phones start lighter, and a slow device gets fewer pixels.
-export const PHONE = matchMedia('(pointer: coarse)').matches;
+export const PHONE = !!globalThis.matchMedia?.('(pointer: coarse)').matches; // the tests have no screen
 export const SHADOW_SIZE = PHONE ? 2048 : 4096;
 export const SHADOW_EVERY = PHONE ? 2 : 1; // frames between redrawing the shadows
 
-const SHARP = Math.min(devicePixelRatio, 2);
+const SHARP = Math.min(globalThis.devicePixelRatio ?? 1, 2);
 const RATIOS = [SHARP, ...[1.6, 1.3, 1].filter(r => r < SHARP)]; // sharpness, step by step down
 const SLOW = 1000 / 45, FRAMES = 60; // look at so many frames at a time
 

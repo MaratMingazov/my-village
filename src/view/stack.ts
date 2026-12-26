@@ -12,7 +12,7 @@ const BIG = 1.2; // the tile in hand is larger
 const RISE = .55; // seconds in which the stack moves up
 const LAYER = .5, SLAB = .7, PILE = 12; // how thick a tile of the pile is, a tile above it, how many tiles of the pile are drawn
 const DAY = new THREE.Color('#ffe2b4'), NIGHT = new THREE.Color('#8fa6ff'); // sunlight and moonlight
-const GREEN = '#9ab75e', SOIL = ['#b98a5b', '#ad7f53', '#c09466'];
+const GREEN = '#8db453', SOIL = ['#b98a5b', '#ad7f53', '#c09466'];
 
 // the tiles below, only their edges can be seen
 function createPile(scene: THREE.Scene, seasons: Seasons) {
@@ -39,6 +39,7 @@ export function createStack(seasons: Seasons, count: number) {
   let angle = 0, rise = 0, top = -1; // rise: 1 when a tile was just taken, 0 when the others have moved up, top: number of the tile in hand
   return {
     repaint() { pile.repaint(); for (const { tiles } of places) tiles.repaint(); },
+    regrow() { for (const { tiles } of places) tiles.regrow(); },
     show(next: { tile: Tile; number: number }[]) {
       next.forEach(({ tile, number }, i) => { places[i].tiles.clear(); places[i].tiles.add(inStack(tile), number, 0, true); });
       if (top >= 0) rise = 1;

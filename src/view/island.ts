@@ -33,6 +33,7 @@ export function createIsland(scene: THREE.Scene, seasons: Seasons) {
       return fresh.map(toWorld);
     },
     repaint: () => tiles.repaint(),
+    regrow: () => tiles.regrow(),
     update: (dt: number) => tiles.update(dt),
   };
 }

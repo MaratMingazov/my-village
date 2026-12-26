@@ -5,6 +5,7 @@ import { seedOf, type Random } from '../game/random';
 import { groundOf, patches, type Ground, type Tile } from '../game/tiles';
 import { bush, FALL, G1, G2, G3, grass, leafy, PINE, pine, reeds } from './models/nature';
 import { of, P, type Part } from './models/parts';
+import { grassOf } from './meadow';
 import { KINDS, RIVER, type Land } from './terrain';
 
 type Grows = [step: number, size: number][];
@@ -62,13 +63,13 @@ export function dress(tile: Tile, number: number): Dress {
     if (r() < .06) put(bush(r, G2), .8, dry, later(r));
     else put(r() < firs ? pine(r, S, PINE) : leafy(r, S, r() < .05 ? FALL : G3), 1, dry, tree(r), S * .1);
   });
-  spread('meadow', .43, (put, r, x, z) => {
+  // Long grass, flowers and wheat are in meadow.ts, this is a meadow without them. No trees: those only grow in a forest
+  if (grassOf(number) === 'none') spread('meadow', .43, (put, r) => {
     const q = r(), open = (land: Land) => share(land, 'meadow') > .55 && land.shore > .66;
     if (q < .34) put(grass(r, 4, G1, .2, .14), 1, open);
     else if (q < .47) put(flower(r), 1, open, later(r));
     else if (q < .5) put(bush(r, G2), .65, open, later(r));
     else if (q < .515) put(boulder(r), .7, open);
-    else if (q < .535 && Math.hypot(x, z) > .5) put(leafy(r, .6 + r() * .25, G3), 1, open, tree(r));
   });
   spread('mountain', .5, (put, r) => {
     const q = r();

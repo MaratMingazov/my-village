@@ -3,20 +3,22 @@ import { expect, test } from 'vitest';
 import { GROWN } from '../src/game/game';
 import { covered, tileOf } from '../src/game/tiles';
 import { createSeasons } from '../src/view/seasons';
-import { ALONE } from '../src/view/terrain';
+import { trial } from '../src/view/meadow';
+import { ALONE, landAt } from '../src/view/terrain';
 import { createTiles, inStack } from '../src/view/tiles';
 
 test('a forest that is cut and planted again and again leaves nothing behind', () => {
   const world = new THREE.Object3D(), seasons = createSeasons();
   seasons.update(1);
   const tiles = createTiles(world, seasons, 64), forest = tileOf(Array(6).fill('forest')), meadow = covered(forest, 'grass');
+  const models = () => world.children.filter(child => child instanceof THREE.InstancedMesh);
   const pass = () => { for (let i = 0; i <= GROWN; i++) tiles.step(); for (let i = 0; i < 200; i++) tiles.update(.05); };
   // parts that can be seen: those with any size
-  const visible = () => world.children.reduce((sum, mesh) => {
+  const visible = () => models().reduce((sum, mesh) => {
     const { count, instanceMatrix: { array } } = mesh as THREE.InstancedMesh;
     return sum + Array.from({ length: count }, (_, i) => array[i * 16 + 15] && Math.hypot(array[i * 16], array[i * 16 + 1], array[i * 16 + 2]) > 1e-4 ? 1 : 0).reduce<number>((a, b) => a + b, 0);
   }, 0);
-  const places = () => world.children.reduce((sum, mesh) => sum + (mesh as THREE.InstancedMesh).count, 0);
+  const places = () => models().reduce((sum, mesh) => sum + (mesh as THREE.InstancedMesh).count, 0);
 
   const tile = tiles.add(inStack(forest), 7, 0, true);
   pass();
@@ -49,4 +51,20 @@ test('cutting and planting in a hurry does not confuse the picture', () => {
   for (let i = 0; i < 200; i++) tiles.update(.05);
   expect([...tile.things.keys()].filter(name => name.startsWith('meadow'))).toEqual([]);
   expect([...tile.things.values()].filter(s => s.there && !s.leaves).every(s => Math.abs(s.size - 1) < 1e-6)).toBe(true);
+});
+
+test('long grass grows on the meadow, not in the water, and goes when a forest is planted', () => {
+  trial.grass = 'carpet';
+  const world = new THREE.Object3D(), seasons = createSeasons();
+  seasons.update(1);
+  const tiles = createTiles(world, seasons, 64), shore = tileOf(['meadow', 'meadow', 'meadow', 'water', 'water', 'water']), site = inStack(shore);
+  const tile = tiles.add(site, 7, GROWN, true), [{ mesh }] = tile.field.parts, blades = mesh.geometry.getAttribute('blade'), many = mesh.geometry.instanceCount;
+  expect(many).toBeGreaterThan(300);
+  expect(many).toBeLessThan(1100);
+  for (let i = 0; i < many; i++) expect(landAt(site, blades.getX(i), blades.getY(i)).shore).toBeGreaterThan(.45);
+  tiles.cover(tile, covered(shore, 'forest'), ALONE);
+  expect(tile.field.parts.every(part => !part.mesh.visible)).toBe(true);
+  tiles.cover(tile, shore, ALONE);
+  expect(tile.field.parts[0].mesh.geometry.instanceCount).toBe(many);
+  trial.grass = null;
 });

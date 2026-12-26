@@ -28,6 +28,7 @@ export function createHand(scene: THREE.Scene, seasons: Seasons) {
 
   return {
     repaint: () => tiles.repaint(),
+    regrow() { tiles.regrow(); stood = ''; },
     // a different tile is in hand
     take(tile: Tile, number: number) {
       tiles.clear();

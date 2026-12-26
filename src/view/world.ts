@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createDaylight } from './daylight';
 import { paintGround } from './ground';
+import { paintMeadow } from './meadow';
 import { WORLD } from './instances';
 import { createQuality, SHADOW_EVERY } from './quality';
 import { createBirds, createClouds } from './scenery';
@@ -51,6 +52,7 @@ export function createWorld() {
       if (seasons.update(days)) {
         WORLD.snow.value = seasons.snow;
         paintGround(seasons);
+        paintMeadow(seasons);
         for (const repaint of repaints) repaint();
       }
       controls.update();

@@ -1,6 +1,7 @@
 // For trying things out. In the console: village.hour = 20, village.season = 'winter', village.grow(50) places tiles by itself,
 // village.skip(30) lets 30 steps pass. Buttons for the time and the seasons are only there at the address with #try.
 import { apply, spotsFor, upcoming, type Command, type Game } from './game/game';
+import { trial, type Grass } from './view/meadow';
 import { SEASON_DAYS, SEASONS } from './view/seasons';
 
 export interface Clock { days: number } // since the beginning of summer
@@ -17,8 +18,26 @@ export function createButtons(clock: Clock, others: Record<string, () => void>) 
   bar.hidden = false;
 }
 
+// buttons for the kinds of grass that are compared. regrow: show the kind that was chosen
+export function grassButtons(regrow: () => void) {
+  const all = (grass: Grass | null) => () => { trial.grass = grass; regrow(); };
+  return { '🌾 mixed': all(null), 'no grass': all('none'), 'C grass': all('carpet'), 'F flowers': all('flowers'), 'W wheat': all('wheat'), 'golden waves': () => { trial.gold.value = 1 - trial.gold.value; } };
+}
+
+// frames in a second and the size of the island, in the corner
+function createMeter(game: Game) {
+  const meter = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'meter' }));
+  let frames = 0, since = performance.now();
+  const count = (now: number) => {
+    frames++;
+    if (now - since > 1000) { meter.textContent = `${Math.round(frames * 1000 / (now - since))} fps · ${game.island.size} tiles`; frames = 0; since = now; }
+    requestAnimationFrame(count);
+  };
+  requestAnimationFrame(count);
+}
+
 // changed: show what has become of the game
-export function createTry(game: Game, clock: Clock, changed: () => void) {
+export function createTry(game: Game, clock: Clock, changed: () => void, regrow: () => void) {
   const skip = (steps: number) => { while (steps-- > 0) apply(game, { type: 'step' }); changed(); };
   const village = {
     game, skip,
@@ -34,5 +53,7 @@ export function createTry(game: Game, clock: Clock, changed: () => void) {
     },
   };
   Object.assign(window, { village });
-  if (location.hash === '#try') createButtons(clock, { '+10 steps': () => skip(10) });
+  if (location.hash !== '#try') return;
+  createButtons(clock, { '+10 steps': () => skip(10), '+50 tiles': () => village.grow(50), ...grassButtons(regrow) });
+  createMeter(game);
 }

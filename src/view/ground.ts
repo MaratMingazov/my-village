@@ -7,7 +7,7 @@ import type { Seasons } from './seasons';
 import { kindOf, LAND, NOISE, pack, RIVER, riverEnds, type Around } from './terrain';
 
 // summer colors, the other seasons are in seasons.ts
-const COLORS = { meadow: '#b3c46c', forest: '#7fa84f', rock: '#a59b8d', water: '#5fb0c0', sand: '#cbb98a' };
+const COLORS = { meadow: '#8db453', forest: '#5f8f45', rock: '#a59b8d', water: '#5fb0c0', sand: '#cbb98a' };
 const PAINT = Object.fromEntries(Object.keys(COLORS).map(name => [name, { value: new THREE.Color() }]));
 export function paintGround(seasons: Seasons) { for (const [name, summer] of Object.entries(COLORS)) seasons.tile(PAINT[name].value, summer); }
 
