@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import { fromWorld, keyOf, neighbour, opposite, SIDES, toWorld } from '../src/game/hex';
+import { fromWorld, keyOf, neighbour, opposite, SIDES, toWorld, type Place } from '../src/game/hex';
 import { covered, groundOf, has, patches, sidesFit, tileFromStack, tileOf, turned, type Ground } from '../src/game/tiles';
-import { apply, canCut, GROWN, newGame, spotsFor, upcoming } from '../src/game/game';
+import { apply, canCut, closesHole, fits, GROWN, newGame, spotsFor, upcoming } from '../src/game/game';
 import { rng } from '../src/game/random';
 
 test('a place survives the way to the world and back', () => {
@@ -81,6 +81,36 @@ test('nothing is planted on mountains and lakes', () => {
   expect(apply(game, { type: 'plant', player: 1, q: 9, r: 9 })).toBe(false);
 });
 
+// free places that cannot be reached from the outside
+function holes(island: Map<string, Place>): number {
+  const far = Math.max(...[...island.values()].map(({ q, r }) => Math.max(Math.abs(q), Math.abs(r)))) + 1, start = { q: far, r: far }, seen = new Set([keyOf(start)]), queue: Place[] = [start];
+  for (const place of queue) for (const side of SIDES) {
+    const next = neighbour(place, side), key = keyOf(next);
+    if (Math.max(Math.abs(next.q), Math.abs(next.r)) > far || island.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    queue.push(next);
+  }
+  return (2 * far + 1) ** 2 - island.size - seen.size;
+}
+
+test('a tile must not close a ring around an empty place', () => {
+  const game = newGame(3), lake = tileOf(Array(6).fill('water')), put = (place: Place) => game.island.set(keyOf(place), { ...game.island.get('0,0')!, ...place, tile: lake });
+  const middle = { q: 1, r: 0 }, ring = SIDES.map(side => neighbour(middle, side)); // the first tile is ring[3]
+  for (const i of [4, 5, 0, 1]) put(ring[i]);
+  expect(fits(game, lake, ring[2])).toBe(false);
+  expect(spotsFor(game, lake).some(spot => keyOf(spot) === keyOf(ring[2]))).toBe(false);
+  expect(fits(game, lake, middle)).toBe(true);
+  put(middle); // filled from the inside first
+  expect(closesHole(game, ring[2])).toBe(false);
+  expect(fits(game, lake, ring[2])).toBe(true);
+});
+
+test('a lake fits into any gap, so every gap can be filled some day', () => {
+  const lake = tileOf(Array(6).fill('water'));
+  for (let n = 0; n < 500; n++) for (const side of tileFromStack(4, n).sides) expect(sidesFit(lake.sides[0], side)).toBe(true);
+  expect(Array.from({ length: 500 }, (_, n) => tileFromStack(4, n)).some(({ sides }) => sides.every(side => side.relief === 'water'))).toBe(true);
+});
+
 test('random games never get stuck and never break the rules', () => {
   let skipped = 0;
   for (let seed = 0; seed < 20; seed++) {
@@ -92,6 +122,7 @@ test('random games never get stuck and never break the rules', () => {
       expect(apply(game, { type: 'place', player: 1, q: spot.q, r: spot.r, turn: spot.turns[0] })).toBe(true);
     }
     skipped += game.taken - 150;
+    expect(holes(game.island)).toBe(0);
     for (const placed of game.island.values()) for (const side of SIDES) {
       const other = game.island.get(keyOf(neighbour(placed, side)));
       if (other) expect(sidesFit(placed.tile.sides[side], other.tile.sides[opposite(side)])).toBe(true);

@@ -26,8 +26,16 @@ export function newGame(seed: number): Game {
 // the tile in hand is upcoming(game, 0), the next ones lie under it
 export const upcoming = (game: Game, n = 0): Tile => tileFromStack(game.seed, game.taken + n);
 
-export function fits({ island }: Game, tile: Tile, place: Place): boolean {
-  if (island.has(keyOf(place))) return false;
+// Would a tile here shut off an empty place from the outside? The island never has holes, so it is enough to look around the place:
+// the free neighbours must lie side by side. If there are tiles between them, the new one closes a ring
+export function closesHole({ island }: Pick<Game, 'island'>, place: Place): boolean {
+  const free = SIDES.map(side => !island.has(keyOf(neighbour(place, side))));
+  return SIDES.filter(side => free[side] && !free[(side + 1) % 6]).length > 1;
+}
+
+export function fits(game: Game, tile: Tile, place: Place): boolean {
+  const { island } = game;
+  if (island.has(keyOf(place)) || closesHole(game, place)) return false;
   let touches = false;
   for (const side of SIDES) {
     const other = island.get(keyOf(neighbour(place, side)));
