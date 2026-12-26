@@ -29,6 +29,9 @@ const lily = (r: Random) => [P('cyl', 0, .015, 0, .1, .014, .1, '#6f9d50'), P('c
 // what is left of a tree
 export const stump = (tree: Thing): Thing => ({ ...tree, grows: [], trunk: undefined, size: 1, parts: [P('cyl', 0, .05, 0, tree.trunk! * 1.15, .12, tree.trunk! * 1.15, '#7c5a42'), P('cyl', 0, .112, 0, tree.trunk! * .9, .012, tree.trunk! * .9, '#e6c79a')] });
 
+// the ground below a tile that lies in the stack
+export const slab = (soil: Thing): Thing => ({ ...soil, parts: [P('soil', 0, -.6, 0, 1, .2, 1, soil.parts[0].c)] });
+
 const share = (land: Land, ground: Ground) => land.share[KINDS.indexOf(ground)];
 
 export function dress(tile: Tile, number: number): Dress {

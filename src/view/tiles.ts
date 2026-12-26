@@ -2,7 +2,7 @@
 import type * as THREE from 'three';
 import { seedOf } from '../game/random';
 import type { Tile } from '../game/tiles';
-import { dress, stump, type Thing } from './dress';
+import { dress, slab, stump, type Thing } from './dress';
 import { createGround } from './ground';
 import type { Seasons } from './seasons';
 import { ALONE, landAt, type Around, type Site } from './terrain';
@@ -15,7 +15,7 @@ const STUMPS = 7; // steps until the stumps of a cut forest are gone
 export interface Shown extends Site { number: number; settled: number; ground: number; things: Map<string, Standing> }
 export const inStack = (tile: Tile): Site => ({ x: 0, z: 0, rot: 0, tile, around: ALONE });
 
-export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: number) {
+export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: number, thin = false) { // thin: without the deep ground below, to lie in a stack
   const fade = { value: 1 }, ground = createGround(parent, fade, Math.ceil(capacity / 8)), things = createThings(parent, seasons, fade, capacity);
   let all: Shown[] = [], queue: Shown[] = [];
   const settling = new Set<Shown>();
@@ -50,7 +50,7 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
     // site.tile: as it lies in the stack, number: its place there, age: in steps
     add(site: Site, number: number, age: number, instant: boolean): Shown {
       const tile: Shown = { ...site, number, settled: instant ? SETTLE : 0, ground: ground.add(), things: new Map() };
-      for (const [name, thing] of dress(site.tile, number)) stand(tile, name, thing, age);
+      for (const [name, thing] of dress(site.tile, number)) stand(tile, name, thin && name === 'soil' ? slab(thing) : thing, age);
       all.push(tile);
       if (!instant) settling.add(tile);
       level(tile, true);
