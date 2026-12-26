@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { INNER, keyOf, neighbour, opposite, SIDES, type Place } from '../game/hex';
 import { rng } from '../game/random';
 import type { Game } from '../game/game';
-import { groundOf, type Ground, type Side, type Tile } from '../game/tiles';
+import { groundOf, type Ground, type Patch, type Tile } from '../game/tiles';
 
 export const KINDS: Ground[] = ['meadow', 'forest', 'mountain', 'water'];
-export const kindOf = (side: Side) => KINDS.indexOf(groundOf(side));
+export const kindOf = (patch: Patch) => KINDS.indexOf(groundOf(patch));
 const NONE = 4; // no tile there yet: mountains and lakes end before such a side
 
 // What lies around a tile, in the order of its own sides. next: across the side,
@@ -17,12 +17,12 @@ export const ALONE: Around = { next: Array(6).fill(NONE), left: Array(6).fill(NO
 
 export function lookAround({ island }: Pick<Game, 'island'>, place: Place, tile: Tile, turn: number): Around {
   const at = SIDES.map(i => island.get(keyOf(neighbour(place, (i + turn) % 6))));
-  const kind = (i: number, side: number) => { const other = at[i % 6]; return other ? kindOf(other.tile[side % 6]) : NONE; };
+  const kind = (i: number, side: number) => { const other = at[i % 6]; return other ? kindOf(other.tile.sides[side % 6]) : NONE; };
   return {
     next: SIDES.map(i => kind(i, opposite(i + turn))),
     left: SIDES.map(i => kind(i, i + turn + 2)),
     right: SIDES.map(i => kind(i + 1, i + turn + 5)),
-    mouths: SIDES.reduce<number>((sum, i) => sum + (tile[i].relief === 'water' && at[i]?.tile[opposite(i + turn) % 6].river ? 2 ** i : 0), 0),
+    mouths: SIDES.reduce<number>((sum, i) => sum + (tile.sides[i].relief === 'water' && at[i]?.tile.sides[opposite(i + turn) % 6].river ? 2 ** i : 0), 0),
   };
 }
 
@@ -35,6 +35,8 @@ const SPOTS = [
 ];
 export const RIVER = .4; // half of its width
 const POND = .85, RIVER_END = .3;
+const FOOT = 1.1; // how far from the end of the island a mountain reaches its full height
+const HEART = 2.5, ROCK = .5; // how strongly the heart is felt against one side, how high a lone rock is against a mountain
 
 /* ───────── The same random numbers for both ───────── */
 const GRID = 64, table = new Float32Array(GRID * GRID), random = rng(77);
@@ -54,7 +56,7 @@ function noise(x: number, y: number) {
 export interface Site { x: number; z: number; rot: number; tile: Tile; around: Around }
 export interface Land { share: number[]; height: number; shore: number } // share: of each of the KINDS, shore: below RIVER there is water
 
-export const riverEnds = (tile: Tile): [number, number] => { const [a = -1, b = -1] = SIDES.filter(i => tile[i].river); return [a, b]; };
+export const riverEnds = (tile: Tile): [number, number] => { const [a = -1, b = -1] = SIDES.filter(i => tile.sides[i].river); return [a, b]; };
 
 function toRiver(x: number, z: number, [a, b]: [number, number], mouths: number) {
   let d = 9;
@@ -72,7 +74,8 @@ export function landAt({ x: X, z: Z, rot, tile, around }: Site, x: number, z: nu
   const c = Math.cos(rot), s = Math.sin(rot), wx = X + x * c + z * s, wz = Z - x * s + z * c;
   const bx = (noise(wx * 1.6, wz * 1.6) - .5) * .7, bz = (noise(wx * 1.6 + 31, wz * 1.6 + 31) - .5) * .7; // the borders are not straight
   const qx = x + bx * c - bz * s, qz = z + bx * s + bz * c, share = [0, 0, 0, 0, 0];
-  [tile.map(kindOf), around.next, around.left, around.right].forEach((kinds, k) => kinds.forEach((kind, i) => {
+  if (tile.heart) share[kindOf(tile.heart)] += HEART * Math.exp(-3.5 * (qx * qx + qz * qz));
+  [tile.sides.map(kindOf), around.next, around.left, around.right].forEach((kinds, k) => kinds.forEach((kind, i) => {
     const [sx, sz] = SPOTS[k][i];
     share[kind] += Math.exp(-3.5 * ((qx - sx) ** 2 + (qz - sz) ** 2));
   }));
@@ -83,7 +86,10 @@ export function landAt({ x: X, z: Z, rot, tile, around }: Site, x: number, z: nu
   const river = toRiver(x, z, riverEnds(tile), around.mouths) + (noise(wx * 1.7, wz * 1.7) - .5) * .16;
   const shore = min(river, RIVER - (share[3] - .5) * .9);
   const ridge = 1 - abs(2 * noise(wx * .62 + 11, wz * .62 + 5) - 1), rough = noise(wx * 1.9 + 3, wz * 1.9 + 8);
-  const rise = smooth(.4, 1, hill) * (.35 + 1.5 * ridge * ridge + .75 * rough) * smooth(RIVER + .1, RIVER + .9, river);
+  // the same on both sides of a border between tiles: both of them see the same emptiness at its ends
+  const edge = min(FOOT, ...SIDES.filter(i => around.next[i] === NONE).map(i => INNER - x * way(i)[0] - z * way(i)[1]));
+  const lone = tile.heart?.relief === 'mountain' ? ROCK + (1 - ROCK) * smooth(1, 1.6, hypot(x, z)) : 1;
+  const rise = lone * smooth(0, FOOT, edge) * smooth(.4, 1, hill) * (.35 + 1.5 * ridge * ridge + .75 * rough) * smooth(RIVER + .1, RIVER + .9, river);
   return { share, shore, height: rise - .2 * (1 - smooth(RIVER - .08, RIVER + .2, shore)) };
 }
 
@@ -93,7 +99,7 @@ const f = (n: number) => n.toFixed(6), list = (spots: number[][]) => `vec2[6](${
 export const pack = (kinds: number[]) => kinds.reduce((sum, kind, i) => sum + kind * 8 ** i, 0);
 
 // p: on the tile, w: in the world, ax and az: where the sides of the tile look in the world,
-// grounds: four packs of kinds, water: the ends of the river and the mouths
+// grounds: four packs of kinds, inner: the ends of the river, the mouths and the heart
 export const LAND = `
   uniform sampler2D noiseTable;
   const float EIGHT[6] = float[6](1., 8., 64., 512., 4096., 32768.);
@@ -104,37 +110,42 @@ export const LAND = `
     return mix(mix(cell(i), cell(i + ivec2(1, 0)), f.x), mix(cell(i + ivec2(0, 1)), cell(i + ivec2(1, 1)), f.x), f.y); }
   vec2 way(float side) { float a = side * ${f(Math.PI / 3)}; return vec2(cos(a), sin(a)); }
   float along(vec2 p, float side, float end) { vec2 d = way(side); return length(p - d * max(end, dot(p, d))); }
-  float toRiver(vec2 p, vec3 water) {
+  float toRiver(vec2 p, vec4 inner) {
     float d = 9.;
-    if (water.z > .5) for (int i = 0; i < 6; i++) if ((int(water.z + .5) >> i & 1) == 1) d = min(d, along(p, float(i), 1.1));
-    if (water.x < -.5) return d;
-    if (water.y < -.5) return min(d, min(along(p, water.x, ${f(RIVER_END)}), length(p) - ${f(POND - RIVER)}));
-    float k = mod(water.y - water.x + 6., 6.); vec2 a = way(water.x);
+    if (inner.z > .5) for (int i = 0; i < 6; i++) if ((int(inner.z + .5) >> i & 1) == 1) d = min(d, along(p, float(i), 1.1));
+    if (inner.x < -.5) return d;
+    if (inner.y < -.5) return min(d, min(along(p, inner.x, ${f(RIVER_END)}), length(p) - ${f(POND - RIVER)}));
+    float k = mod(inner.y - inner.x + 6., 6.); vec2 a = way(inner.x);
     if (abs(k - 3.) < .5) return min(d, abs(a.x * p.y - a.y * p.x));
-    return min(d, abs(length(p - way(k < 3. ? water.x + 1. : water.x - 1.) * ${f(2 * INNER)}) - ${f(INNER * Math.sqrt(3))}));
+    return min(d, abs(length(p - way(k < 3. ? inner.x + 1. : inner.x - 1.) * ${f(2 * INNER)}) - ${f(INNER * Math.sqrt(3))}));
   }
+  float kindAt(float packed, int i) { return mod(floor(packed / EIGHT[i]), 8.); }
   struct Land { vec4 share; float shore; float height; };
   float none; vec4 kinds;
-  void feel(float packed, int i, vec2 d) {
+  void feel(float kind, vec2 d, float strong) {
     float far = dot(d, d);
     if (far > 4.) return;
-    float w = exp(-3.5 * far), kind = mod(floor(packed / EIGHT[i]), 8.);
+    float w = strong * exp(-3.5 * far);
     if (kind < .5) kinds.x += w; else if (kind < 1.5) kinds.y += w; else if (kind < 2.5) kinds.z += w; else if (kind < 3.5) kinds.w += w; else none += w;
   }
-  Land landAt(vec2 p, vec2 w, vec2 ax, vec2 az, vec4 grounds, vec3 water) {
+  Land landAt(vec2 p, vec2 w, vec2 ax, vec2 az, vec4 grounds, vec4 inner) {
     Land land;
     vec2 bend = (vec2(noise(w * 1.6), noise(w * 1.6 + 31.)) - .5) * .7, q = p + vec2(dot(bend, ax), dot(bend, az));
     kinds = vec4(0.); none = 0.;
-    for (int i = 0; i < 6; i++) { feel(grounds.x, i, q - OWN[i]); feel(grounds.y, i, q - NEXT[i]); feel(grounds.z, i, q - LEFT[i]); feel(grounds.w, i, q - RIGHT[i]); }
+    for (int i = 0; i < 6; i++) { feel(kindAt(grounds.x, i), q - OWN[i], 1.); feel(kindAt(grounds.y, i), q - NEXT[i], 1.); feel(kindAt(grounds.z, i), q - LEFT[i], 1.); feel(kindAt(grounds.w, i), q - RIGHT[i], 1.); }
+    if (inner.w > -.5) feel(inner.w, q, ${f(HEART)});
     float all = dot(kinds, vec4(1.)) + none;
     kinds /= all; none /= all;
     float hill = kinds.z;
     kinds *= kinds; kinds *= kinds; none *= none; none *= none;
     land.share = kinds / (dot(kinds, vec4(1.)) + none);
-    float river = toRiver(p, water) + (noise(w * 1.7) - .5) * .16;
+    float river = toRiver(p, inner) + (noise(w * 1.7) - .5) * .16;
     land.shore = min(river, ${f(RIVER)} - (land.share.w - .5) * .9);
     float ridge = 1. - abs(2. * noise(w * .62 + vec2(11., 5.)) - 1.), rough = noise(w * 1.9 + vec2(3., 8.));
-    land.height = smoothstep(.4, 1., hill) * (.35 + 1.5 * ridge * ridge + .75 * rough) * smoothstep(${f(RIVER + .1)}, ${f(RIVER + .9)}, river)
+    float edge = ${f(FOOT)};
+    for (int i = 0; i < 6; i++) if (kindAt(grounds.y, i) > ${f(NONE - .5)}) edge = min(edge, ${f(INNER)} - dot(p, way(float(i))));
+    float lone = abs(inner.w - ${f(KINDS.indexOf('mountain'))}) < .5 ? mix(${f(ROCK)}, 1., smoothstep(1., 1.6, length(p))) : 1.;
+    land.height = lone * smoothstep(0., ${f(FOOT)}, edge) * smoothstep(.4, 1., hill) * (.35 + 1.5 * ridge * ridge + .75 * rough) * smoothstep(${f(RIVER + .1)}, ${f(RIVER + .9)}, river)
       - .2 * (1. - smoothstep(${f(RIVER - .08)}, ${f(RIVER + .2)}, land.shore));
     return land;
   }`;

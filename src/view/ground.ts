@@ -40,26 +40,26 @@ function shape(shader: THREE.WebGLProgramParametersWithUniforms) {
   Object.assign(shader.uniforms, PAINT, { noiseTable: NOISE });
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>
-      attribute vec4 grounds; attribute vec3 river;
-      varying vec2 vP, vW; varying float vTop, vHeight; flat varying vec2 vAx, vAz; flat varying vec4 vGrounds; flat varying vec3 vRiver;
+      attribute vec4 grounds; attribute vec4 inner;
+      varying vec2 vP, vW; varying float vTop, vHeight; flat varying vec2 vAx, vAz; flat varying vec4 vGrounds; flat varying vec4 vInner;
       ${LAND}`)
     .replace('#include <begin_vertex>', `
       vec3 transformed = position;
       mat4 place = modelMatrix * instanceMatrix;
       vP = position.xz; vW = (place * vec4(position, 1.)).xz; vTop = position.y; vHeight = 0.;
-      vAx = place[0].xz; vAz = place[2].xz; vGrounds = grounds; vRiver = river;
-      if (position.y > -.01) transformed.y = vHeight = landAt(vP, vW, vAx, vAz, grounds, river).height;`);
+      vAx = place[0].xz; vAz = place[2].xz; vGrounds = grounds; vInner = inner;
+      if (position.y > -.01) transformed.y = vHeight = landAt(vP, vW, vAx, vAz, grounds, inner).height;`);
 }
 function color(shader: THREE.WebGLProgramParametersWithUniforms) {
   shape(shader);
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>
       uniform vec3 meadow, forest, rock, water, sand; uniform float snow;
-      varying vec2 vP, vW; varying float vTop, vHeight; flat varying vec2 vAx, vAz; flat varying vec4 vGrounds; flat varying vec3 vRiver;
+      varying vec2 vP, vW; varying float vTop, vHeight; flat varying vec2 vAx, vAz; flat varying vec4 vGrounds; flat varying vec4 vInner;
       ${LAND}
       vec3 groundColor() {
         float rough = noise(vW * 5.), wide = noise(vW * .8 + 7.);
-        Land land = landAt(vP, vW, vAx, vAz, vGrounds, vRiver);
+        Land land = landAt(vP, vW, vAx, vAz, vGrounds, vInner);
         vec4 share = kinds / max(1e-20, dot(kinds, vec4(1.))); // without the emptiness around the island
         // a mountain is green at its foot, then bare, then white
         vec3 stone = mix(forest * .95, rock * (.88 + .24 * wide), smoothstep(.12, .42, vHeight + rough * .16));
@@ -81,13 +81,13 @@ function color(shader: THREE.WebGLProgramParametersWithUniforms) {
 export function createGround(parent: THREE.Object3D, fade: { value: number }, capacity: number) {
   const material = prepare(new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true, shadowSide: THREE.DoubleSide }), fade, color, 'ground');
   const shadow = prepare(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), fade, shape, 'ground shadow'); // mountains throw shadows
-  const pool = new Pool(parent, GEOMETRY, material, { grounds: 4, river: 3 }, { cast: true, receive: true }, capacity, shadow);
+  const pool = new Pool(parent, GEOMETRY, material, { grounds: 4, inner: 4 }, { cast: true, receive: true }, capacity, shadow);
   const matrix = new THREE.Matrix4();
   return {
     add: () => pool.add(),
     describe(slot: number, tile: Tile, { next, left, right, mouths }: Around) {
-      pool.write('grounds', slot, [tile.map(kindOf), next, left, right].map(pack));
-      pool.write('river', slot, [...riverEnds(tile), mouths]);
+      pool.write('grounds', slot, [tile.sides.map(kindOf), next, left, right].map(pack));
+      pool.write('inner', slot, [...riverEnds(tile), mouths, tile.heart ? kindOf(tile.heart) : -1]);
     },
     move(slot: number, x: number, y: number, z: number, rot: number) {
       pool.write('matrix', slot, matrix.makeRotationY(rot).setPosition(x, y, z).elements);

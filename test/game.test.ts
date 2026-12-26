@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { fromWorld, keyOf, neighbour, opposite, SIDES, toWorld } from '../src/game/hex';
-import { groundOf, has, sideOf, sidesFit, tileFromStack, turned } from '../src/game/tiles';
+import { covered, groundOf, has, patches, sidesFit, tileFromStack, tileOf, turned, type Ground } from '../src/game/tiles';
 import { apply, canCut, GROWN, newGame, spotsFor, upcoming } from '../src/game/game';
 import { rng } from '../src/game/random';
 
@@ -20,8 +20,8 @@ test('side d looks at d * 60 degrees', () => {
 
 test('a turn moves every side on, six turns bring the tile back', () => {
   const tile = tileFromStack(1, 5);
-  expect(turned(tile, 1)[1]).toBe(tile[0]);
-  expect(turned(tile, 1)[0]).toBe(tile[5]);
+  expect(turned(tile, 1).sides[1]).toBe(tile.sides[0]);
+  expect(turned(tile, 1).sides[0]).toBe(tile.sides[5]);
   expect(turned(tile, 6)).toEqual(tile);
 });
 
@@ -32,7 +32,7 @@ test('the same seed gives the same stack', () => {
 
 test('the rules refuse a taken place, a place away from the island and a broken river', () => {
   // a game whose first tile in hand has a river
-  const seed = Array.from({ length: 50 }, (_, n) => n).find(n => upcoming(newGame(n)).some(side => side.river))!;
+  const seed = Array.from({ length: 50 }, (_, n) => n).find(n => upcoming(newGame(n)).sides.some(side => side.river))!;
   const game = newGame(seed), place = (q: number, r: number, turn = 0) => apply(game, { type: 'place', player: 1, q, r, turn });
   expect(place(0, 0)).toBe(false);
   expect(place(5, 5)).toBe(false);
@@ -43,7 +43,8 @@ test('the rules refuse a taken place, a place away from the island and a broken 
 });
 
 test('a river may run into a lake, but not into a meadow', () => {
-  const river = sideOf('meadow', true), lake = sideOf('water'), meadow = sideOf('meadow');
+  const side = (ground: Ground, river = false) => tileOf([ground], river ? [0] : []).sides[0];
+  const river = side('meadow', true), lake = side('water'), meadow = side('meadow');
   expect(sidesFit(river, lake) && sidesFit(lake, river) && sidesFit(river, river) && sidesFit(lake, meadow)).toBe(true);
   expect(sidesFit(river, meadow) || sidesFit(meadow, river)).toBe(false);
 });
@@ -59,23 +60,23 @@ test('a tile remembers the step it was placed at', () => {
 test('a forest is cut when it has grown, becomes a meadow and can be planted again', () => {
   const game = newGame(3), pass = (n: number) => { while (n--) apply(game, { type: 'step' }); }, first = game.island.get('0,0')!;
   const act = (type: 'cut' | 'plant') => apply(game, { type, player: 1, q: 0, r: 0 });
-  const rivers = first.tile.map(side => side.river);
+  const rivers = first.tile.sides.map(side => side.river);
   expect(act('cut')).toBe(true);
   expect(has(first.tile, 'forest')).toBe(false);
   expect(act('cut')).toBe(false);
   expect(act('plant')).toBe(true);
-  expect(first.tile.map(groundOf)).toEqual(Array(6).fill('forest'));
+  expect(first.tile.sides.map(groundOf)).toEqual(Array(6).fill('forest'));
   expect(act('plant')).toBe(false);
   pass(GROWN - 1);
   expect(canCut(game, first)).toBe(false);
   pass(1);
   expect(act('cut')).toBe(true);
-  expect(first.tile.map(side => side.river)).toEqual(rivers);
+  expect(first.tile.sides.map(side => side.river)).toEqual(rivers);
 });
 
 test('nothing is planted on mountains and lakes', () => {
   const game = newGame(3);
-  game.island.get('0,0')!.tile = [sideOf('mountain'), sideOf('water'), sideOf('mountain'), sideOf('water'), sideOf('mountain'), sideOf('water')];
+  game.island.get('0,0')!.tile = tileOf(['mountain', 'water', 'mountain', 'water', 'mountain', 'water']);
   expect(apply(game, { type: 'plant', player: 1, q: 0, r: 0 })).toBe(false);
   expect(apply(game, { type: 'plant', player: 1, q: 9, r: 9 })).toBe(false);
 });
@@ -93,8 +94,25 @@ test('random games never get stuck and never break the rules', () => {
     skipped += game.taken - 150;
     for (const placed of game.island.values()) for (const side of SIDES) {
       const other = game.island.get(keyOf(neighbour(placed, side)));
-      if (other) expect(sidesFit(placed.tile[side], other.tile[opposite(side)])).toBe(true);
+      if (other) expect(sidesFit(placed.tile.sides[side], other.tile.sides[opposite(side)])).toBe(true);
     }
   }
   expect(skipped).toBe(0); // the guard in apply is only for the rarest case
+});
+
+test('a heart is something else than the ground around it, and never lies in the way of a river', () => {
+  const tiles = Array.from({ length: 2000 }, (_, n) => tileFromStack(3, n)), hearts = tiles.filter(tile => tile.heart);
+  expect(hearts.length).toBeGreaterThan(100);
+  for (const { sides, heart } of hearts) {
+    expect(sides.map(groundOf)).not.toContain(groundOf(heart!));
+    expect(sides.some(side => side.river)).toBe(false);
+  }
+});
+
+test('a heart stays in its place when the tile turns, and is cut and planted with the rest', () => {
+  const glade = tileOf(Array(6).fill('forest'), [], 'meadow'), islet = tileOf(Array(6).fill('water'), [], 'forest');
+  expect(turned(glade, 2).heart).toBe(glade.heart);
+  expect(patches(covered(glade, 'forest')).map(groundOf)).toEqual(Array(7).fill('forest'));
+  expect(groundOf(covered(islet, 'grass').heart!)).toBe('meadow');
+  expect(has(covered(islet, 'grass'), 'forest')).toBe(false);
 });

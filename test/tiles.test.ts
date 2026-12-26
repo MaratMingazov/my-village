@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { expect, test } from 'vitest';
 import { GROWN } from '../src/game/game';
-import { covered, sideOf, type Tile } from '../src/game/tiles';
+import { covered, tileOf } from '../src/game/tiles';
 import { createSeasons } from '../src/view/seasons';
 import { ALONE } from '../src/view/terrain';
 import { createTiles, inStack } from '../src/view/tiles';
@@ -9,7 +9,7 @@ import { createTiles, inStack } from '../src/view/tiles';
 test('a forest that is cut and planted again and again leaves nothing behind', () => {
   const world = new THREE.Object3D(), seasons = createSeasons();
   seasons.update(1);
-  const tiles = createTiles(world, seasons, 64), forest: Tile = Array(6).fill(sideOf('forest')), meadow = covered(forest, 'grass');
+  const tiles = createTiles(world, seasons, 64), forest = tileOf(Array(6).fill('forest')), meadow = covered(forest, 'grass');
   const pass = () => { for (let i = 0; i <= GROWN; i++) tiles.step(); for (let i = 0; i < 200; i++) tiles.update(.05); };
   // parts that can be seen: those with any size
   const visible = () => world.children.reduce((sum, mesh) => {
@@ -42,7 +42,7 @@ test('a forest that is cut and planted again and again leaves nothing behind', (
 test('cutting and planting in a hurry does not confuse the picture', () => {
   const world = new THREE.Object3D(), seasons = createSeasons();
   seasons.update(1);
-  const tiles = createTiles(world, seasons, 64), forest: Tile = Array(6).fill(sideOf('forest')), meadow = covered(forest, 'grass');
+  const tiles = createTiles(world, seasons, 64), forest = tileOf(Array(6).fill('forest')), meadow = covered(forest, 'grass');
   const tile = tiles.add(inStack(forest), 7, GROWN, true);
   for (let i = 0; i < 10; i++) { tiles.cover(tile, i % 2 ? forest : meadow, ALONE); tiles.update(.05); }
   for (let i = 0; i <= GROWN; i++) tiles.step();

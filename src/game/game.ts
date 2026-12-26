@@ -32,7 +32,7 @@ export function fits({ island }: Game, tile: Tile, place: Place): boolean {
   for (const side of SIDES) {
     const other = island.get(keyOf(neighbour(place, side)));
     if (!other) continue;
-    if (!sidesFit(tile[side], other.tile[opposite(side)])) return false;
+    if (!sidesFit(tile.sides[side], other.tile.sides[opposite(side)])) return false;
     touches = true;
   }
   return touches;

@@ -1,8 +1,8 @@
-// What grows on a tile. Always the same for the same tile. The middle is kept free of trees: somebody will build there.
+// What grows on a tile. Always the same for the same tile. The middle is kept free of trees, unless a grove is its heart: somebody will build there.
 import { GROWN } from '../game/game';
 import { INNER, SIDES } from '../game/hex';
 import { seedOf, type Random } from '../game/random';
-import { groundOf, type Ground, type Tile } from '../game/tiles';
+import { groundOf, patches, type Ground, type Tile } from '../game/tiles';
 import { bush, FALL, G1, G2, G3, grass, leafy, PINE, pine, reeds } from './models/nature';
 import { of, P, type Part } from './models/parts';
 import { KINDS, RIVER, type Land } from './terrain';
@@ -40,12 +40,12 @@ export function dress(tile: Tile, number: number): Dress {
   // so what stands there does not depend on the rest of the tile
   type Put = (parts: Part[], size: number, stands: Thing['stands'], grows?: Grows, trunk?: number) => void;
   const spread = (name: Ground | 'shore', step: number, plant: (put: Put, r: Random, x: number, z: number) => void) => {
-    const sides = SIDES.filter(i => name === 'shore' || groundOf(tile[i]) === name).map(i => [Math.cos(i * Math.PI / 3) * 1.25, Math.sin(i * Math.PI / 3) * 1.25]);
-    const wide = Math.ceil(4 / step), kind = ['shore', ...KINDS].indexOf(name);
+    const sides = SIDES.filter(i => name === 'shore' || groundOf(tile.sides[i]) === name).map(i => [Math.cos(i * Math.PI / 3) * 1.25, Math.sin(i * Math.PI / 3) * 1.25]);
+    const wide = Math.ceil(4 / step), kind = ['shore', ...KINDS].indexOf(name), heart = tile.heart && (name === 'shore' || groundOf(tile.heart) === name);
     for (let n = 0; n < wide * wide; n++) {
       const r = seedOf(number, n, 20 + kind), x = -2 + (n % wide) * step + (r() - .5) * step * .7, z = -2 + Math.floor(n / wide) * step + (r() - .5) * step * .7;
       if (SIDES.some(k => x * Math.cos(k * Math.PI / 3) + z * Math.sin(k * Math.PI / 3) > INNER * .96)) continue;
-      if (sides.every(([sx, sz]) => Math.hypot(x - sx, z - sz) > 1.35)) continue;
+      if (!(heart && Math.hypot(x, z) < 1.1) && sides.every(([sx, sz]) => Math.hypot(x - sx, z - sz) > 1.35)) continue;
       plant((parts, size, stands, grows = [], trunk) => { things.set(`${name} ${n}`, { parts, x, z, rot: r() * 6.28, size, stands, grows, trunk }); }, r, x, z);
     }
   };
@@ -54,7 +54,7 @@ export function dress(tile: Tile, number: number): Dress {
   const later = (r: Random): Grows => [[0, 0], [2 + Math.floor(r() * 16), 1]];
 
   spread('forest', .52, (put, r, x, z) => {
-    if (Math.hypot(x, z) < .4) return;
+    if (Math.hypot(x, z) < .4 && tile.heart?.cover !== 'forest') return;
     const S = .52 + r() * .38, dry = (land: Land) => share(land, 'forest') > .45 && land.shore > .72;
     if (r() < .06) put(bush(r, G2), .8, dry, later(r));
     else put(r() < firs ? pine(r, S, PINE) : leafy(r, S, r() < .05 ? FALL : G3), 1, dry, tree(r), S * .1);
@@ -72,7 +72,7 @@ export function dress(tile: Tile, number: number): Dress {
     if (q < .3) put(boulder(r), .8 + r() * .8, land => share(land, 'mountain') > .3 && land.shore > .62 && land.height < 1.1);
     else if (q < .75) put(pine(r, .38 + r() * .24, PINE), 1, land => share(land, 'mountain') > .25 && land.shore > .7 && land.height < .62, tree(r));
   });
-  if (tile.some(side => side.river || side.relief === 'water')) spread('shore', .36, (put, r) => {
+  if (tile.sides.some(side => side.river) || patches(tile).some(patch => patch.relief === 'water')) spread('shore', .36, (put, r) => {
     const q = r();
     if (q < .2) put(r() < .5 ? reeds(r) : grass(r, 6, G2, .3, .16), .6, land => land.shore > RIVER + .04 && land.shore < RIVER + .26 && land.height < .1);
     else if (q < .32) put(lily(r), 1, land => land.shore < RIVER - .12 && land.shore > .06, later(r));
