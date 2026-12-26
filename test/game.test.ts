@@ -1,0 +1,60 @@
+import { expect, test } from 'vitest';
+import { fromWorld, keyOf, neighbour, opposite, SIDES, toWorld } from '../src/game/hex';
+import { sidesFit, tileFromStack, turned } from '../src/game/tiles';
+import { apply, newGame, spotsFor, upcoming } from '../src/game/game';
+import { rng } from '../src/game/random';
+
+test('a place survives the way to the world and back', () => {
+  for (let q = -5; q <= 5; q++) for (let r = -5; r <= 5; r++) {
+    const { x, z } = toWorld({ q, r });
+    expect(fromWorld(x + .6, z - .6)).toEqual({ q, r });
+  }
+});
+
+test('side d looks at d * 60 degrees', () => {
+  for (const d of SIDES) {
+    const { x, z } = toWorld(neighbour({ q: 0, r: 0 }, d));
+    expect((Math.round(Math.atan2(z, x) * 180 / Math.PI) + 360) % 360).toBe(d * 60);
+  }
+});
+
+test('a turn moves every side on, six turns bring the tile back', () => {
+  const tile = tileFromStack(1, 5);
+  expect(turned(tile, 1)[1]).toBe(tile[0]);
+  expect(turned(tile, 1)[0]).toBe(tile[5]);
+  expect(turned(tile, 6)).toEqual(tile);
+});
+
+test('the same seed gives the same stack', () => {
+  expect(tileFromStack(7, 3)).toEqual(tileFromStack(7, 3));
+  expect(tileFromStack(7, 3)).not.toEqual(tileFromStack(8, 3));
+});
+
+test('the rules refuse a taken place, a place away from the island and a broken river', () => {
+  const game = newGame(1), place = (q: number, r: number, turn = 0) => apply(game, { type: 'place', player: 1, q, r, turn });
+  expect(place(0, 0)).toBe(false);
+  expect(place(5, 5)).toBe(false);
+  const river = spotsFor(game, upcoming(game)).find(s => s.turns.length < 6)!;
+  expect(place(river.q, river.r, SIDES.find(t => !river.turns.includes(t)))).toBe(false);
+  expect(game.island.size).toBe(1);
+  expect(game.taken).toBe(0);
+});
+
+test('random games never get stuck and never break the rules', () => {
+  let skipped = 0;
+  for (let seed = 0; seed < 20; seed++) {
+    const game = newGame(seed), r = rng(seed);
+    for (let n = 0; n < 150; n++) {
+      const spots = spotsFor(game, upcoming(game));
+      expect(spots.length).toBeGreaterThan(0);
+      const spot = spots[Math.floor(r() * spots.length)];
+      expect(apply(game, { type: 'place', player: 1, q: spot.q, r: spot.r, turn: spot.turns[0] })).toBe(true);
+    }
+    skipped += game.taken - 150;
+    for (const placed of game.island.values()) for (const side of SIDES) {
+      const other = game.island.get(keyOf(neighbour(placed, side)));
+      if (other) expect(sidesFit(placed.tile[side], other.tile[opposite(side)])).toBe(true);
+    }
+  }
+  expect(skipped).toBe(0); // the guard in apply is only for the rarest case
+});

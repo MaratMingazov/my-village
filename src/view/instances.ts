@@ -1,0 +1,119 @@
+// Draws many model parts cheaply. A part is written once, when its tile is placed. The wind and the snow are added on the graphics card.
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { SIZE } from '../game/hex';
+import type { Geo, Part } from './models/parts';
+
+const triangle = new THREE.Shape([new THREE.Vector2(-.5, 0), new THREE.Vector2(.5, 0), new THREE.Vector2(0, 1)]);
+const GEO: Record<Geo, THREE.BufferGeometry> = {
+  box: new THREE.BoxGeometry(1, 1, 1),
+  rbox: new RoundedBoxGeometry(1, 1, 1, 2, .09),
+  cone: new THREE.ConeGeometry(1, 1, 8),
+  blade: new THREE.ConeGeometry(1, 1, 4, 1, true),
+  ball: new THREE.IcosahedronGeometry(1, 1),
+  gem: new THREE.IcosahedronGeometry(1, 0),
+  cyl: new THREE.CylinderGeometry(.85, 1, 1, 10),
+  gable: new THREE.ExtrudeGeometry(triangle, { depth: 1, bevelEnabled: false }).translate(0, 0, -.5),
+  soil: new THREE.CylinderGeometry(SIZE * .995, SIZE * .96, 1, 6),
+  rock: new THREE.CylinderGeometry(SIZE * .94, SIZE * .5, 1, 6),
+};
+
+// the same for everything in the world
+export const WORLD = { time: { value: 0 }, snow: { value: 0 } };
+
+// Makes a material see WORLD and fade. fade: below 1 the thing turns into a fine sieve, so nothing has to be sorted
+export function prepare<M extends THREE.Material>(material: M, fade: { value: number }, change: (shader: THREE.WebGLProgramParametersWithUniforms) => void, key: string): M {
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, { time: WORLD.time, snow: WORLD.snow, fade });
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', 'uniform float fade, time;\n#include <common>')
+      .replace('#include <clipping_planes_fragment>', `if (fade < .99 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) > fade) discard;`);
+    change(shader);
+  };
+  material.customProgramCacheKey = () => key;
+  return material;
+}
+const windAndSnow = (shader: THREE.WebGLProgramParametersWithUniforms) => {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec2 extra; uniform float time, snow;') // extra: sway, is it snow
+    .replace('#include <begin_vertex>', 'vec3 transformed = position * mix(1., snow, extra.y);')
+    .replace('#include <project_vertex>', `
+      vec4 mvPosition = instanceMatrix * vec4(transformed, 1.);
+      mvPosition.x += sin(time * 1.1 + instanceMatrix[3].x * .5 + instanceMatrix[3].z * .35) * extra.x * max(0., mvPosition.y);
+      mvPosition = modelViewMatrix * mvPosition;
+      gl_Position = projectionMatrix * mvPosition;`);
+};
+
+// a buffer that sends to the graphics card only what was written since the last time
+class Dirty {
+  private from = Infinity; private to = 0;
+  mark(slot: number) { this.from = Math.min(this.from, slot); this.to = Math.max(this.to, slot + 1); }
+  flush(data: THREE.BufferAttribute) {
+    if (this.to <= this.from) return;
+    data.clearUpdateRanges();
+    data.addUpdateRange(this.from * data.itemSize, (this.to - this.from) * data.itemSize);
+    data.needsUpdate = true;
+    this.from = Infinity;
+    this.to = 0;
+  }
+}
+
+// instances of one geometry, as many as needed. names: its own attributes besides the matrix and the color, with their sizes
+export class Pool {
+  mesh: THREE.InstancedMesh;
+  private dirty = new Map<string, Dirty>();
+  constructor(private parent: THREE.Object3D, private geometry: THREE.BufferGeometry, private material: THREE.Material, private names: Record<string, number>, private shadow: { cast: boolean; receive: boolean }, private capacity: number) {
+    for (const name of ['matrix', 'color', ...Object.keys(names)]) this.dirty.set(name, new Dirty());
+    this.mesh = this.create();
+  }
+  private create() {
+    const geometry = this.geometry.clone();
+    for (const [name, size] of Object.entries(this.names)) geometry.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * size), size));
+    const mesh = new THREE.InstancedMesh(geometry, this.material, this.capacity);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * 3).fill(1), 3);
+    mesh.count = 0;
+    mesh.castShadow = this.shadow.cast;
+    mesh.receiveShadow = this.shadow.receive;
+    mesh.frustumCulled = false;
+    this.parent.add(mesh);
+    return mesh;
+  }
+  private data(name: string, mesh = this.mesh) { return (name === 'matrix' ? mesh.instanceMatrix : name === 'color' ? mesh.instanceColor! : mesh.geometry.getAttribute(name)) as THREE.BufferAttribute; }
+  add(): number {
+    if (this.mesh.count === this.capacity) {
+      const old = this.mesh;
+      this.capacity *= 2;
+      this.mesh = this.create();
+      this.mesh.count = old.count;
+      for (const name of this.dirty.keys()) this.data(name).array.set(this.data(name, old).array);
+      this.parent.remove(old);
+      old.geometry.dispose();
+      old.dispose();
+    }
+    return this.mesh.count++;
+  }
+  clear() { this.mesh.count = 0; }
+  write(name: string, slot: number, values: ArrayLike<number>) {
+    const data = this.data(name);
+    data.array.set(values, slot * data.itemSize);
+    this.dirty.get(name)!.mark(slot);
+  }
+  flush() { for (const [name, dirty] of this.dirty) dirty.flush(this.data(name)); }
+}
+
+// all the pools the parts of models need, inside of one object
+export function createParts(parent: THREE.Object3D, fade: { value: number }, capacity: number) {
+  const pools = new Map<string, Pool>();
+  const plain = prepare(new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }), fade, windAndSnow, 'part');
+  const glowing = prepare(new THREE.MeshBasicMaterial(), fade, windAndSnow, 'glow');
+  return {
+    // moving parts are written every frame, so they are kept apart from those that stand still
+    poolFor(p: Part): Pool {
+      const cast = !p.noShadow && !p.glow && !p.snow && p.geo !== 'soil' && p.geo !== 'rock', key = `${p.geo} ${!!p.glow} ${cast} ${!!p.anim}`;
+      let pool = pools.get(key);
+      if (!pool) pools.set(key, pool = new Pool(parent, GEO[p.geo], p.glow ? glowing : plain, { extra: 2 }, { cast, receive: !p.glow }, capacity));
+      return pool;
+    },
+    clear() { for (const pool of pools.values()) pool.clear(); },
+    flush() { for (const pool of pools.values()) pool.flush(); },
+  };
+}

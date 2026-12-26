@@ -1,0 +1,17 @@
+body {
+  --ink: #4b4a42;
+  --button: rgba(255, 255, 255, .5);
+  font: 500 14px ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+}
+body.dark { --ink: #dfe8ff; --button: rgba(130, 155, 215, .25); }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+canvas { display: block; touch-action: none; }
+
+#hand { position: fixed; right: 24px; bottom: 24px; display: flex; gap: 10px; }
+#try { position: fixed; inset: 16px 16px auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; pointer-events: none; }
+#try button { pointer-events: auto; }
+@media (max-width: 500px) { #hand { bottom: 160px; } } /* above the stack */
+[hidden] { display: none !important; }
+button { font: inherit; color: var(--ink); background: var(--button); border: 0; padding: 8px 14px; border-radius: 99px; cursor: pointer; }
+#hand button { width: 60px; height: 60px; font-size: 26px; padding: 0; }
+#hand button:disabled { opacity: .35; }
