@@ -5,12 +5,13 @@ import { keyOf, neighbour, SIDES, toWorld, type Place } from './game/hex';
 import { HEARTS, tileOf, type Ground, type Tile } from './game/tiles';
 import { createButtons, grassButtons } from './try';
 import { START_HOUR } from './view/daylight';
+import { GRASSES, type Grass } from './view/meadow';
 import { KINDS, lookAround } from './view/terrain';
 import { createTiles, inStack } from './view/tiles';
 import { createWorld } from './view/world';
 
 const GAP = 4.5, ROW = 6.6, WIDE = 9; // between tiles, between rows, tiles in a row
-interface Shown { x: number; z: number; tile: Tile; around: ReturnType<typeof inStack>['around'] }
+interface Shown { x: number; z: number; tile: Tile; around: ReturnType<typeof inStack>['around']; grass?: Grass }
 interface Label { x: number; z: number; html: string; title?: boolean }
 const shown: Shown[] = [], labels: Label[] = [];
 let row = 0, count = 0;
@@ -18,11 +19,11 @@ let row = 0, count = 0;
 function title(name: string) {
   labels.push({ x: -(WIDE - 1) / 2 * GAP - 2.8, z: row * ROW, html: name, title: true });
 }
-function section(name: string, tiles: { name: string; tile: Tile }[]) {
+function section(name: string, tiles: { name: string; tile: Tile; grass?: Grass }[]) {
   title(name);
-  tiles.forEach(({ name, tile }, i) => {
+  tiles.forEach(({ name, tile, grass }, i) => {
     const x = (i % WIDE - (WIDE - 1) / 2) * GAP, z = (row + Math.floor(i / WIDE)) * ROW;
-    shown.push({ ...inStack(tile), x, z });
+    shown.push({ ...inStack(tile), x, z, grass });
     labels.push({ x, z: z + 2.7, html: `<b>${++count}</b><span> ${name}</span>` });
   });
   row += Math.ceil(tiles.length / WIDE);
@@ -30,7 +31,12 @@ function section(name: string, tiles: { name: string; tile: Tile }[]) {
 const all = (ground: Ground) => Array<Ground>(6).fill(ground);
 const parts = (list: [Ground, number][]) => ({ name: list.map(([ground, n]) => `${ground} ${n}`).join(' · '), tile: tileOf(list.flatMap(([ground, n]) => Array<Ground>(n).fill(ground))) });
 
-section('One ground', KINDS.map(ground => ({ name: ground, tile: tileOf(all(ground)) })));
+const MEADOWS: Record<Grass, string> = { none: 'no grass', carpet: 'C grass', flowers: 'F flowers', wheat: 'W wheat' };
+// every kind of meadow is always there, the buttons for the grass only change the other tiles
+section('One ground', [
+  ...GRASSES.map(grass => ({ name: `meadow · ${MEADOWS[grass]}`, tile: tileOf(all('meadow')), grass })),
+  ...KINDS.filter(ground => ground !== 'meadow').map(ground => ({ name: ground, tile: tileOf(all(ground)) })),
+]);
 section('Two grounds', KINDS.flatMap((a, i) => KINDS.slice(i + 1).flatMap(b => [4, 3, 2].map(n => parts([[a, n], [b, 6 - n]])))));
 section('Three grounds', KINDS.flatMap(without => { const [a, b, c] = KINDS.filter(g => g !== without); return [parts([[a, 2], [b, 2], [c, 2]]), parts([[a, 2], [c, 2], [b, 2]])]; }));
 section('Rivers', (['meadow', 'forest', 'mountain'] as const).flatMap(ground => Object.entries({ straight: [0, 3], bend: [1, 5], end: [3] })

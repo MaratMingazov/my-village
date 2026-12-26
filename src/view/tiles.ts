@@ -4,7 +4,7 @@ import { seedOf } from '../game/random';
 import type { Tile } from '../game/tiles';
 import { dress, slab, stump, type Thing } from './dress';
 import { createGround } from './ground';
-import { createMeadow, grassOf, type Field } from './meadow';
+import { createMeadow, grassOf, type Field, type Grass } from './meadow';
 import type { Seasons } from './seasons';
 import { ALONE, landAt, type Around, type Site } from './terrain';
 import { createThings, type Standing } from './things';
@@ -13,7 +13,8 @@ const SETTLE = 1.6; // seconds until a new tile and its trees come to rest
 const REPAINT = 25; // tiles that get new colors in one frame when the season changes
 const STUMPS = 7; // steps until the stumps of a cut forest are gone
 
-export interface Shown extends Site { number: number; settled: number; ground: number; field: Field; things: Map<string, Standing> }
+export interface Look extends Site { grass?: Grass } // grass: always this kind, else it depends on the number of the tile
+export interface Shown extends Look { number: number; settled: number; ground: number; field: Field; things: Map<string, Standing> }
 export const inStack = (tile: Tile): Site => ({ x: 0, z: 0, rot: 0, tile, around: ALONE });
 
 export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: number, thin = false) { // thin: without the deep ground below, to lie in a stack
@@ -51,9 +52,9 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
   return {
     fade,
     // site.tile: as it lies in the stack, number: its place there, age: in steps
-    add(site: Site, number: number, age: number, instant: boolean): Shown {
-      const tile: Shown = { ...site, number, settled: instant ? SETTLE : 0, ground: ground.add(), field: meadow.add(grassOf(number), age), things: new Map() };
-      for (const [name, thing] of dress(site.tile, number)) stand(tile, name, thin && name === 'soil' ? slab(thing) : thing, age);
+    add(site: Look, number: number, age: number, instant: boolean): Shown {
+      const grass = site.grass ?? grassOf(number), tile: Shown = { ...site, number, settled: instant ? SETTLE : 0, ground: ground.add(), field: meadow.add(grass, age), things: new Map() };
+      for (const [name, thing] of dress(site.tile, number, grass)) stand(tile, name, thin && name === 'soil' ? slab(thing) : thing, age);
       all.push(tile);
       if (!instant) settling.add(tile);
       level(tile, true);
@@ -67,7 +68,7 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
     },
     // Another cover: what belongs to both of them stays, the rest goes and new things grow. A forest is cut and leaves stumps
     cover(tile: Shown, next: Tile, around: Around) {
-      const now = dress(next, tile.number);
+      const grass = tile.grass ?? grassOf(tile.number), now = dress(next, tile.number, grass);
       for (const [name, standing] of [...tile.things]) {
         if (now.has(name)) continue;
         tile.things.delete(name);
@@ -78,7 +79,7 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
       }
       for (const [name, thing] of now) if (!tile.things.has(name)) stand(tile, name, thing, 0);
       meadow.remove(tile.field);
-      Object.assign(tile, { tile: next, around, field: meadow.add(grassOf(tile.number), 0, 0) });
+      Object.assign(tile, { tile: next, around, field: meadow.add(grass, 0, 0) });
       meadow.move(tile.field, tile.x, 0, tile.z, tile.rot);
       level(tile, false);
     },

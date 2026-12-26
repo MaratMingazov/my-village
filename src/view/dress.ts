@@ -35,7 +35,7 @@ export const slab = (soil: Thing): Thing => ({ ...soil, parts: [P('soil', 0, -.6
 
 const share = (land: Land, ground: Ground) => land.share[KINDS.indexOf(ground)];
 
-export function dress(tile: Tile, number: number): Dress {
+export function dress(tile: Tile, number: number, meadow = grassOf(number)): Dress {
   const things: Dress = new Map(), own = seedOf(number, 5, 3), soil = 1 + own() * .7, rock = 1.2 + own() * 2.2;
   things.set('soil', { x: 0, z: 0, rot: 0, size: 1, stands: () => true, grows: [], parts: [P('soil', 0, -.5 - soil / 2, 0, 1, soil, 1, of(own, SOIL)), P('rock', 0, -.5 - soil - rock / 2, 0, 1, rock, 1, of(own, ROCK))] });
   const firs = own() < .4 ? .85 : .15; // some woods are mostly fir
@@ -64,7 +64,7 @@ export function dress(tile: Tile, number: number): Dress {
     else put(r() < firs ? pine(r, S, PINE) : leafy(r, S, r() < .05 ? FALL : G3), 1, dry, tree(r), S * .1);
   });
   // Long grass, flowers and wheat are in meadow.ts, this is a meadow without them. No trees: those only grow in a forest
-  if (grassOf(number) === 'none') spread('meadow', .43, (put, r) => {
+  if (meadow === 'none') spread('meadow', .43, (put, r) => {
     const q = r(), open = (land: Land) => share(land, 'meadow') > .55 && land.shore > .66;
     if (q < .34) put(grass(r, 4, G1, .2, .14), 1, open);
     else if (q < .47) put(flower(r), 1, open, later(r));
