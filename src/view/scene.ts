@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Game, Spot } from '../game/game';
-import type { Place } from '../game/hex';
+import { SIZE, toWorld, type Place } from '../game/hex';
 import type { Tile } from '../game/tiles';
 import { createDaylight } from './daylight';
 import { paintGround } from './ground';
@@ -46,6 +46,12 @@ export function createScene(onClick: (place: Place, touch: boolean) => void) {
   addEventListener('resize', size);
   size();
 
+  // a rim around the tile with the menu
+  const rim = new THREE.Mesh(new THREE.RingGeometry(SIZE * .9, SIZE * 1.01, 6, 1, Math.PI / 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff8e4', transparent: true, opacity: .8, depthTest: false }));
+  rim.visible = false;
+  scene.add(rim);
+
+  const point = new THREE.Vector3();
   let frame = 0, night = 0;
   return {
     hovered: pointer.hovered,
@@ -55,6 +61,17 @@ export function createScene(onClick: (place: Place, touch: boolean) => void) {
     },
     // the tile in hand and the next ones
     take(next: { tile: Tile; number: number }[]) { hand.take(next[0].tile, next[0].number); stack.show(next); },
+    // the tile with the menu, null: none
+    mark(place: Place | null) {
+      rim.visible = !!place;
+      if (place) { const { x, z } = toWorld(place); rim.position.set(x, .04, z); }
+    },
+    // a point above the middle of a tile, in pixels
+    onScreen(place: Place) {
+      const { x, z } = toWorld(place);
+      point.set(x, 1.6, z).project(camera);
+      return { x: (point.x + 1) / 2 * innerWidth, y: (1 - point.y) / 2 * innerHeight };
+    },
     showSpots: (spots: Spot[], turn: number) => hand.showSpots(spots, turn),
     onFrame: (f: (ms: number) => void) => renderer.setAnimationLoop(f),
     // days: since the beginning of summer. Returns how dark it is, 0..1

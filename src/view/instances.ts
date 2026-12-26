@@ -57,10 +57,12 @@ class Dirty {
   }
 }
 
+const NOTHING = new Float32Array(16);
 // instances of one geometry, as many as needed. names: its own attributes besides the matrix and the color, with their sizes
 export class Pool {
   mesh: THREE.InstancedMesh;
   private dirty = new Map<string, Dirty>();
+  private free: number[] = []; // slots given back
   constructor(private parent: THREE.Object3D, private geometry: THREE.BufferGeometry, private material: THREE.Material, private names: Record<string, number>, private shadow: { cast: boolean; receive: boolean }, private capacity: number, private depth?: THREE.Material) {
     for (const name of ['matrix', 'color', ...Object.keys(names)]) this.dirty.set(name, new Dirty());
     this.mesh = this.create();
@@ -80,6 +82,7 @@ export class Pool {
   }
   private data(name: string, mesh = this.mesh) { return (name === 'matrix' ? mesh.instanceMatrix : name === 'color' ? mesh.instanceColor! : mesh.geometry.getAttribute(name)) as THREE.BufferAttribute; }
   add(): number {
+    if (this.free.length) return this.free.pop()!;
     if (this.mesh.count === this.capacity) {
       const old = this.mesh;
       this.capacity *= 2;
@@ -92,7 +95,8 @@ export class Pool {
     }
     return this.mesh.count++;
   }
-  clear() { this.mesh.count = 0; }
+  remove(slot: number) { this.write('matrix', slot, NOTHING); this.free.push(slot); }
+  clear() { this.mesh.count = 0; this.free = []; }
   write(name: string, slot: number, values: ArrayLike<number>) {
     const data = this.data(name);
     data.array.set(values, slot * data.itemSize);

@@ -4,7 +4,7 @@ import { SIZE } from '../game/hex';
 import type { Tile } from '../game/tiles';
 import { Pool, prepare } from './instances';
 import type { Seasons } from './seasons';
-import { KINDS, LAND, NOISE, pack, RIVER, riverEnds, type Around } from './terrain';
+import { kindOf, LAND, NOISE, pack, RIVER, riverEnds, type Around } from './terrain';
 
 // summer colors, the other seasons are in seasons.ts
 const COLORS = { meadow: '#b3c46c', forest: '#7fa84f', rock: '#a59b8d', water: '#5fb0c0', sand: '#cbb98a' };
@@ -86,7 +86,7 @@ export function createGround(parent: THREE.Object3D, fade: { value: number }, ca
   return {
     add: () => pool.add(),
     describe(slot: number, tile: Tile, { next, left, right, mouths }: Around) {
-      pool.write('grounds', slot, [tile.map(side => KINDS.indexOf(side.ground)), next, left, right].map(pack));
+      pool.write('grounds', slot, [tile.map(kindOf), next, left, right].map(pack));
       pool.write('river', slot, [...riverEnds(tile), mouths]);
     },
     move(slot: number, x: number, y: number, z: number, rot: number) {

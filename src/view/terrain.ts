@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { INNER, keyOf, neighbour, opposite, SIDES, type Place } from '../game/hex';
 import { rng } from '../game/random';
 import type { Game } from '../game/game';
-import type { Ground, Tile } from '../game/tiles';
+import { groundOf, type Ground, type Side, type Tile } from '../game/tiles';
 
 export const KINDS: Ground[] = ['meadow', 'forest', 'mountain', 'water'];
+export const kindOf = (side: Side) => KINDS.indexOf(groundOf(side));
 const NONE = 4; // no tile there yet: mountains and lakes end before such a side
 
 // What lies around a tile, in the order of its own sides. next: across the side,
@@ -16,12 +17,12 @@ export const ALONE: Around = { next: Array(6).fill(NONE), left: Array(6).fill(NO
 
 export function lookAround({ island }: Game, place: Place, tile: Tile, turn: number): Around {
   const at = SIDES.map(i => island.get(keyOf(neighbour(place, (i + turn) % 6))));
-  const kind = (i: number, side: number) => { const other = at[i % 6]; return other ? KINDS.indexOf(other.tile[side % 6].ground) : NONE; };
+  const kind = (i: number, side: number) => { const other = at[i % 6]; return other ? kindOf(other.tile[side % 6]) : NONE; };
   return {
     next: SIDES.map(i => kind(i, opposite(i + turn))),
     left: SIDES.map(i => kind(i, i + turn + 2)),
     right: SIDES.map(i => kind(i + 1, i + turn + 5)),
-    mouths: SIDES.reduce<number>((sum, i) => sum + (tile[i].ground === 'water' && at[i]?.tile[opposite(i + turn) % 6].river ? 2 ** i : 0), 0),
+    mouths: SIDES.reduce<number>((sum, i) => sum + (tile[i].relief === 'water' && at[i]?.tile[opposite(i + turn) % 6].river ? 2 ** i : 0), 0),
   };
 }
 
@@ -71,7 +72,7 @@ export function landAt({ x: X, z: Z, rot, tile, around }: Site, x: number, z: nu
   const c = Math.cos(rot), s = Math.sin(rot), wx = X + x * c + z * s, wz = Z - x * s + z * c;
   const bx = (noise(wx * 1.6, wz * 1.6) - .5) * .7, bz = (noise(wx * 1.6 + 31, wz * 1.6 + 31) - .5) * .7; // the borders are not straight
   const qx = x + bx * c - bz * s, qz = z + bx * s + bz * c, share = [0, 0, 0, 0, 0];
-  [tile.map(side => KINDS.indexOf(side.ground)), around.next, around.left, around.right].forEach((kinds, k) => kinds.forEach((kind, i) => {
+  [tile.map(kindOf), around.next, around.left, around.right].forEach((kinds, k) => kinds.forEach((kind, i) => {
     const [sx, sz] = SPOTS[k][i];
     share[kind] += Math.exp(-3.5 * ((qx - sx) ** 2 + (qz - sz) ** 2));
   }));

@@ -1,9 +1,10 @@
 // The state of the game and everything that can change it. Knows nothing about the picture.
 import { keyOf, neighbour, opposite, SIDES, type Place } from './hex';
-import { FIRST_TILE, sidesFit, tileFromStack, turned, type Tile } from './tiles';
+import { covered, FIRST_TILE, has, sidesFit, tileFromStack, turned, type Tile } from './tiles';
 
-// tile: as it lies on the island, turn: how it was turned for that, number: its place in the stack, born: the step it was placed at
-export interface Placed extends Place { tile: Tile; turn: number; number: number; born: number; player: number }
+// tile: as it lies on the island, turn: how it was turned for that, number: its place in the stack, born: the step it was placed at,
+// since: the step its cover was planted at
+export interface Placed extends Place { tile: Tile; turn: number; number: number; born: number; since: number; player: number }
 export interface Game {
   seed: number;
   step: number; // time goes in steps, everything on the island grows with them
@@ -14,10 +15,11 @@ export interface Game {
 // Every action is a command: a second player will just send the same ones
 export type Command =
   | { type: 'step' } // time goes on
+  | { type: 'cut' | 'plant'; player: number; q: number; r: number } // the forest of a whole tile
   | { type: 'place'; player: number; q: number; r: number; turn: number };
 
 export function newGame(seed: number): Game {
-  const first: Placed = { q: 0, r: 0, tile: FIRST_TILE, turn: 0, number: -1, born: -1000, player: 0 };
+  const first: Placed = { q: 0, r: 0, tile: FIRST_TILE, turn: 0, number: -1, born: -1000, since: -1000, player: 0 };
   return { seed, step: 0, taken: 0, island: new Map([[keyOf(first), first]]) };
 }
 
@@ -51,12 +53,24 @@ export function spotsFor(game: Game, tile: Tile): Spot[] {
   return spots;
 }
 
+export const GROWN = 30; // steps until a forest has grown up and can be cut
+export const isGrown = (game: Game, { since }: Placed) => game.step - since >= GROWN;
+export const canCut = (game: Game, placed: Placed) => has(placed.tile, 'forest') && isGrown(game, placed);
+export const canPlant = ({ tile }: Placed) => has(tile, 'grass');
+
 // Carries out a command. Returns false and changes nothing if the rules do not allow it
 export function apply(game: Game, command: Command): boolean {
   if (command.type === 'step') { game.step++; return true; }
+  if (command.type !== 'place') {
+    const placed = game.island.get(keyOf(command));
+    if (!placed || !(command.type === 'cut' ? canCut(game, placed) : canPlant(placed))) return false;
+    placed.tile = covered(placed.tile, command.type === 'cut' ? 'grass' : 'forest');
+    placed.since = game.step;
+    return true;
+  }
   const { q, r, player } = command, tile = turned(upcoming(game), command.turn);
   if (!fits(game, tile, { q, r })) return false;
-  game.island.set(keyOf(command), { q, r, tile, turn: command.turn, number: game.taken, born: game.step, player });
+  game.island.set(keyOf(command), { q, r, tile, turn: command.turn, number: game.taken, born: game.step, since: game.step, player });
   game.taken++;
   // a tile that fits nowhere is left out, so the game can never get stuck
   for (let i = 0; i < 100 && !spotsFor(game, upcoming(game)).length; i++) game.taken++;

@@ -1,0 +1,52 @@
+import * as THREE from 'three';
+import { expect, test } from 'vitest';
+import { GROWN } from '../src/game/game';
+import { covered, sideOf, type Tile } from '../src/game/tiles';
+import { createSeasons } from '../src/view/seasons';
+import { ALONE } from '../src/view/terrain';
+import { createTiles, inStack } from '../src/view/tiles';
+
+test('a forest that is cut and planted again and again leaves nothing behind', () => {
+  const world = new THREE.Object3D(), seasons = createSeasons();
+  seasons.update(1);
+  const tiles = createTiles(world, seasons, 64), forest: Tile = Array(6).fill(sideOf('forest')), meadow = covered(forest, 'grass');
+  const pass = () => { for (let i = 0; i <= GROWN; i++) tiles.step(); for (let i = 0; i < 200; i++) tiles.update(.05); };
+  // parts that can be seen: those with any size
+  const visible = () => world.children.reduce((sum, mesh) => {
+    const { count, instanceMatrix: { array } } = mesh as THREE.InstancedMesh;
+    return sum + Array.from({ length: count }, (_, i) => array[i * 16 + 15] && Math.hypot(array[i * 16], array[i * 16 + 1], array[i * 16 + 2]) > 1e-4 ? 1 : 0).reduce<number>((a, b) => a + b, 0);
+  }, 0);
+  const places = () => world.children.reduce((sum, mesh) => sum + (mesh as THREE.InstancedMesh).count, 0);
+
+  const tile = tiles.add(inStack(forest), 7, 0, true);
+  pass();
+  const trees = visible();
+  tiles.cover(tile, meadow, ALONE);
+  pass();
+  const grass = visible();
+  tiles.cover(tile, forest, ALONE);
+  pass();
+  expect(visible()).toBe(trees);
+  const used = places();
+  for (let i = 0; i < 20; i++) {
+    tiles.cover(tile, meadow, ALONE);
+    pass();
+    expect(visible()).toBe(grass);
+    tiles.cover(tile, forest, ALONE);
+    pass();
+    expect(visible()).toBe(trees);
+  }
+  expect(places()).toBeLessThanOrEqual(used * 1.1);
+});
+
+test('cutting and planting in a hurry does not confuse the picture', () => {
+  const world = new THREE.Object3D(), seasons = createSeasons();
+  seasons.update(1);
+  const tiles = createTiles(world, seasons, 64), forest: Tile = Array(6).fill(sideOf('forest')), meadow = covered(forest, 'grass');
+  const tile = tiles.add(inStack(forest), 7, GROWN, true);
+  for (let i = 0; i < 10; i++) { tiles.cover(tile, i % 2 ? forest : meadow, ALONE); tiles.update(.05); }
+  for (let i = 0; i <= GROWN; i++) tiles.step();
+  for (let i = 0; i < 200; i++) tiles.update(.05);
+  expect([...tile.things.keys()].filter(name => name.startsWith('meadow'))).toEqual([]);
+  expect([...tile.things.values()].filter(s => s.there && !s.leaves).every(s => Math.abs(s.size - 1) < 1e-6)).toBe(true);
+});
