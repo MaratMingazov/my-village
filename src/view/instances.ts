@@ -113,7 +113,7 @@ export function createParts(parent: THREE.Object3D, fade: { value: number }, cap
   return {
     // moving parts are written every frame, so they are kept apart from those that stand still
     poolFor(p: Part): Pool {
-      const cast = !p.noShadow && !p.glow && p.snow !== 1 && p.geo !== 'soil' && p.geo !== 'rock', key = `${p.geo} ${!!p.glow} ${cast} ${!!p.anim}`;
+      const cast = !p.noShadow && !p.glow && !p.snow && /* its shadow would stay */ p.geo !== 'soil' && p.geo !== 'rock', key = `${p.geo} ${!!p.glow} ${cast} ${!!p.anim}`;
       let pool = pools.get(key);
       if (!pool) pools.set(key, pool = new Pool(parent, GEO[p.geo], p.glow ? glowing : plain, { extra: 2 }, { cast, receive: !p.glow }, capacity));
       return pool;

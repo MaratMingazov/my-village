@@ -6,7 +6,7 @@ import { groundOf, patches, type Ground, type Tile } from '../game/tiles';
 import { bush, FALL, G1, G2, G3, grass, leafy, PINE, pine, reeds } from './models/nature';
 import { of, P, type Part } from './models/parts';
 import { grassOf } from './meadow';
-import { KINDS, RIVER, type Land } from './terrain';
+import { KINDS, RIVER, riverEnds, type Land } from './terrain';
 
 type Grows = [step: number, size: number][];
 // One thing on the tile: its place, turn and size. stands: can it be there, once it is known how the land lies,
@@ -26,7 +26,7 @@ const flower = (r: Random): Part[] => {
   }).flat();
 };
 const boulder = (r: Random) => [P('gem', 0, .07, 0, .14 + r() * .12, .13, .13, of(r, STONE)), P('gem', .17, .04, .07, .08, .07, .09, of(r, STONE))];
-const lily = (r: Random) => [P('cyl', 0, .015, 0, .1, .014, .1, '#6f9d50'), P('cyl', .17, .012, .06, .07, .012, .07, '#7ba656'), ...(r() < .5 ? [P('gem', 0, .045, 0, .045, .035, .045, '#f6b6c1')] : [])];
+const lily = (r: Random) => [P('cyl', 0, .015, 0, .1, .014, .1, '#6f9d50', { snow: -1 }), P('cyl', .17, .012, .06, .07, .012, .07, '#7ba656', { snow: -1 }), ...(r() < .5 ? [P('gem', 0, .045, 0, .045, .035, .045, '#f6b6c1', { snow: -1 })] : [])];
 // what is left of a tree
 export const stump = (tree: Thing): Thing => ({ ...tree, grows: [], trunk: undefined, size: 1, parts: [P('cyl', 0, .05, 0, tree.trunk! * 1.15, .12, tree.trunk! * 1.15, '#7c5a42'), P('cyl', 0, .112, 0, tree.trunk! * .9, .012, tree.trunk! * .9, '#e6c79a')] });
 
@@ -71,8 +71,10 @@ export function dress(tile: Tile, number: number, meadow = grassOf(number)): Dre
     else if (q < .5) put(bush(r, G2), .65, open, later(r));
     else if (q < .515) put(boulder(r), .7, open);
   });
-  spread('mountain', .5, (put, r) => {
-    const q = r();
+  const [from, to] = riverEnds(tile), spring = from >= 0 && to < 0;
+  spread('mountain', .5, (put, r, x, z) => {
+    const q = r(), dx = Math.cos(from * Math.PI / 3), dz = Math.sin(from * Math.PI / 3);
+    if (spring && x * dx + z * dz < .2 && Math.abs(x * dz - z * dx) < .45) return; // the water falls there
     if (q < .3) put(boulder(r), .8 + r() * .8, land => share(land, 'mountain') > .3 && land.shore > .62 && land.height < 1.1);
     else if (q < .75) put(pine(r, .38 + r() * .24, PINE), 1, land => share(land, 'mountain') > .25 && land.shore > .7 && land.height < .62, tree(r));
   });

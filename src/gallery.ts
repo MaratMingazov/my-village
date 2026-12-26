@@ -39,15 +39,17 @@ section('One ground', [
 ]);
 section('Two grounds', KINDS.flatMap((a, i) => KINDS.slice(i + 1).flatMap(b => [4, 3, 2].map(n => parts([[a, n], [b, 6 - n]])))));
 section('Three grounds', KINDS.flatMap(without => { const [a, b, c] = KINDS.filter(g => g !== without); return [parts([[a, 2], [b, 2], [c, 2]]), parts([[a, 2], [c, 2], [b, 2]])]; }));
-section('Rivers', (['meadow', 'forest', 'mountain'] as const).flatMap(ground => Object.entries({ straight: [0, 3], bend: [1, 5], end: [3] })
+section('Rivers', (['meadow', 'forest', 'mountain'] as const).flatMap(ground => Object.entries({ straight: [0, 3], bend: [1, 5], meeting: [1, 3, 5] })
   .map(([name, crossed]) => ({ name: `${name} · ${ground}`, tile: tileOf(all(ground), crossed) }))));
+section('Springs', (['mountain', 'forest', 'meadow'] as const).map(front => ({ name: `spring · ${front}`, tile: tileOf(['mountain', front, front, 'mountain', 'mountain', 'mountain'].map((g, i) => i === 0 ? front : g) as Ground[], [1]) })));
 section('Hearts', KINDS.flatMap(ground => HEARTS[ground].map(heart => ({ name: `${heart} in ${ground}`, tile: tileOf(all(ground), [], heart) }))));
 
 // Seven tiles together, to see how they flow into each other. at: which ground is at a point, river: sides of some tiles that a river crosses
 function group(name: string, column: number, at: (x: number, z: number) => Ground, river: Record<string, number[]> = {}) {
   const X = (column - 1.5) * 11.5, Z = row * ROW + 2.6, center: Place = { q: 0, r: 0 };
   const island = new Map([center, ...SIDES.map(side => neighbour(center, side))].map((place, number): [string, Placed] => {
-    const { x, z } = toWorld(place), tile = tileOf(SIDES.map(i => at(x + Math.cos(i * Math.PI / 3) * 1.3, z + Math.sin(i * Math.PI / 3) * 1.3)), river[keyOf(place)]);
+    const { x, z } = toWorld(place), crossed = river[keyOf(place)];
+    const tile = tileOf(SIDES.map(i => at(x + Math.cos(i * Math.PI / 3) * 1.3, z + Math.sin(i * Math.PI / 3) * 1.3)).map(ground => crossed && ground === 'water' ? 'meadow' : ground), crossed);
     return [keyOf(place), { ...place, tile, turn: 0, number, born: 0, since: 0, player: 0 }];
   }));
   for (const placed of island.values()) { const { x, z } = toWorld(placed); shown.push({ x: X + x, z: Z + z, tile: placed.tile, around: lookAround({ island }, placed, placed.tile, 0) }); }

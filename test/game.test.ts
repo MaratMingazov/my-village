@@ -111,6 +111,20 @@ test('a lake fits into any gap, so every gap can be filled some day', () => {
   expect(Array.from({ length: 500 }, (_, n) => tileFromStack(4, n)).some(({ sides }) => sides.every(side => side.relief === 'water'))).toBe(true);
 });
 
+test('rivers: no lake on the same tile, one end only in the mountains, three meet at equal angles', () => {
+  const tiles = Array.from({ length: 3000 }, (_, n) => tileFromStack(5, n)), many = [0, 0, 0, 0];
+  for (const tile of tiles) {
+    const ends = SIDES.filter(i => tile.sides[i].river);
+    many[ends.length]++;
+    if (!ends.length) continue;
+    expect(patches(tile).some(patch => patch.relief === 'water')).toBe(false);
+    if (ends.length === 1) expect(tile.sides.filter(side => side.relief === 'mountain').length).toBeGreaterThanOrEqual(3);
+    if (ends.length === 2) expect([2, 3, 4]).toContain(ends[1] - ends[0]);
+    if (ends.length === 3) expect([ends[1] - ends[0], ends[2] - ends[1]]).toEqual([2, 2]);
+  }
+  expect(many.every(n => n > 40)).toBe(true);
+});
+
 test('random games never get stuck and never break the rules', () => {
   let skipped = 0;
   for (let seed = 0; seed < 20; seed++) {

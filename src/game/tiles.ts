@@ -38,26 +38,35 @@ export const HEARTS: Record<Ground, Ground[]> = { meadow: ['water', 'mountain', 
 const HEART = [.65, .2, 0]; // how often a tile has a heart, with one, two and three grounds around it
 
 // one, two or three stretches of ground around the tile
-function grounds(r: Random): Ground[] {
-  const q = r(), first = pick(r, OFTEN), second = pick(r, OFTEN.filter(g => g !== first)), third = pick(r, OFTEN.filter(g => g !== first && g !== second));
-  if (q < .2) return Array(6).fill(first);
-  if (q < .75) {
+function grounds(r: Random, often: Ground[]): Ground[] {
+  const q = r(), first = pick(r, often), second = pick(r, often.filter(g => g !== first)), third = pick(r, often.filter(g => g !== first && g !== second));
+  if (q < .25) return Array(6).fill(first);
+  if (q < .85) {
     const wide = 2 + Math.floor(r() * 3);
     return Array.from({ length: 6 }, (_, i) => i < wide ? first : second);
   }
   return [first, first, second, second, third, third];
 }
 
+// A tile with a river: the sides it crosses and the ground. There is never a lake on it, a river runs into the lake of another tile
+export const BENDS = [2, 4], MEETING = [0, 2, 4]; // to which side a river turns, where three of them meet
+function riverTile(r: Random): Tile {
+  const kind = r(), start = Math.floor(r() * 6), dry = OFTEN.filter(g => g !== 'water');
+  if (kind < .12) { // a spring: rivers begin only in the mountains
+    const front = pick(r, dry), wide = r() < .5;
+    return tileOf(Array.from({ length: 6 }, (_, i) => i === start || wide && (i + 1) % 6 === start || wide && (i + 5) % 6 === start ? front : 'mountain'), [start]);
+  }
+  const ends = kind < .2 ? MEETING : [0, kind < .6 ? 3 : pick(r, BENDS)];
+  return tileOf(grounds(r, dry), ends.map(end => (start + end) % 6));
+}
+
 // The tile number n of the stack that belongs to the seed
 export function tileFromStack(seed: number, n: number): Tile {
-  const r = seedOf(seed, n, 1), ground = grounds(r), crossed: number[] = [];
-  if (r() < .3) {
-    const start = Math.floor(r() * 6), alone = r() < .2;
-    crossed.push(start, ...alone ? [] : [(start + pick(r, [2, 3, 3, 4])) % 6]); // a river that ends has a pond there
-  }
-  const sides = ground.map((g, i) => crossed.includes(i) && g === 'water' ? 'meadow' : g), kinds = [...new Set(sides)];
+  const r = seedOf(seed, n, 1);
+  if (r() < .3) return riverTile(r);
+  const sides = grounds(r, OFTEN), kinds = [...new Set(sides)];
   const common = kinds.find(kind => sides.filter(g => g === kind).length >= 4), heart = pick(r, HEARTS[common ?? 'meadow'].filter(g => !kinds.includes(g)));
-  return tileOf(sides, crossed, !crossed.length && common && r() < HEART[kinds.length - 1] ? heart : null);
+  return tileOf(sides, [], common && r() < HEART[kinds.length - 1] ? heart : null);
 }
 
 export const FIRST_TILE: Tile = tileOf(['meadow', 'meadow', 'forest', 'forest', 'meadow', 'meadow'], [0, 3]);
