@@ -1,7 +1,7 @@
 // The state of the game and everything that can change it. Knows nothing about the picture.
 import { keyOf, neighbour, SIDES, type Place } from './hex';
 import { fits } from './placing';
-import { draw, firstTiles, upcoming } from './stack';
+import { draw, fillStack, upcoming } from './stack';
 import { covered, FIRST_TILE, has, turned, type Cover, type Tile } from './tiles';
 
 // tile: as it lies on the island, turn: how it was turned for that, number: its place in the stack, born: the step it was placed at,
@@ -25,7 +25,9 @@ export type Command =
 export function newGame(seed: number): Game {
   const middle: Place = { q: 0, r: 0 }, places = [middle, ...SIDES.map(side => neighbour(middle, side))];
   const first = places.map((place, i): Placed => ({ ...place, tile: FIRST_TILE, turn: 0, number: -1 - i, born: 0, since: 0, player: 0 })); // the stack counts from 0
-  return { seed, step: 0, taken: 0, next: firstTiles(seed), island: new Map(first.map(placed => [keyOf(placed), placed])) };
+  const game: Game = { seed, step: 0, taken: 0, next: [], island: new Map(first.map(placed => [keyOf(placed), placed])) };
+  fillStack(game);
+  return game;
 }
 
 /* ───────── The forest ───────── */

@@ -227,6 +227,21 @@ test('the stack soon brings a tile for a deep gap', () => {
   expect(skips / 40).toBeLessThan(7);
 });
 
+test('a tile comes into the stack only if it has a place on the island', () => {
+  let skipped = 0;
+  for (let seed = 0; seed < 60; seed++) {
+    const game = newGame(seed), r = rng(seed);
+    expect(game.next.every(tile => spotsFor(game, tile).length > 0)).toBe(true);
+    for (let n = 0; n < 60; n++) {
+      const spots = spotsFor(game, upcoming(game)), spot = spots[Math.floor(r() * spots.length)];
+      if (!spot) skipped++;
+      apply(game, spot ? { type: 'place', player: 1, q: spot.q, r: spot.r, turn: spot.turns[0] } : { type: 'skip', player: 1 });
+      expect(spotsFor(game, game.next[2]).length).toBeGreaterThan(0);
+    }
+  }
+  expect(skipped).toBeLessThan(10); // its place was taken before it was in hand
+});
+
 test('the tiles that can be seen in the stack never change', () => {
   const game = newGame(5), r = rng(5);
   for (let n = 0; n < 80; n++) {
