@@ -3,6 +3,7 @@ import type * as THREE from 'three';
 import { seedOf } from '../game/random';
 import type { Tile } from '../game/tiles';
 import { dress, slab, stump, type Thing } from './dress';
+import { createFalls, type Falls } from './falls';
 import { createGround } from './ground';
 import { createMeadow, grassOf, type Field, type Grass } from './meadow';
 import type { Seasons } from './seasons';
@@ -14,11 +15,12 @@ const REPAINT = 25; // tiles that get new colors in one frame when the season ch
 const STUMPS = 7; // steps until the stumps of a cut forest are gone
 
 export interface Look extends Site { grass?: Grass } // grass: always this kind, else it depends on the number of the tile
-export interface Shown extends Look { number: number; settled: number; ground: number; field: Field; things: Map<string, Standing> }
+export interface Shown extends Look { number: number; settled: number; ground: number; field: Field; falls: Falls; things: Map<string, Standing> }
 export const inStack = (tile: Tile): Site => ({ x: 0, z: 0, rot: 0, tile, around: ALONE });
 
-export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: number, thin = false) { // thin: without the deep ground below, to lie in a stack
-  const fade = { value: 1 }, ground = createGround(parent, fade, Math.ceil(capacity / 8)), things = createThings(parent, seasons, fade, capacity), meadow = createMeadow(parent, fade);
+export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: number, where: 'laid' | 'held' | 'stacked' = 'laid') { // held: rivers do not fall over the end, stacked: also without the deep ground below
+  const thin = where === 'stacked';
+  const fade = { value: 1 }, ground = createGround(parent, fade, Math.ceil(capacity / 8)), things = createThings(parent, seasons, fade, capacity), meadow = createMeadow(parent, fade), falls = createFalls(parent, fade, where === 'laid');
   let all: Shown[] = [], queue: Shown[] = [];
   const settling = new Set<Shown>();
 
@@ -27,15 +29,18 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
     const t = tile.settled, lift = t < SETTLE ? .3 * Math.exp(-7 * t) * Math.cos(9 * t) : 0;
     ground.move(tile.ground, tile.x, lift, tile.z, tile.rot);
     meadow.move(tile.field, tile.x, lift, tile.z, tile.rot);
+    falls.move(tile.falls, tile.x, lift, tile.z, tile.rot);
     for (const [name, standing] of tile.things) {
       const q = t - .12 - Math.hypot(standing.thing.x, standing.thing.z) * .12;
       things.draw(standing, lift, t < SETTLE && q > 0 && name !== 'soil' ? .2 * Math.exp(-4 * q) * Math.sin(11 * q) : 0);
     }
   }
   // puts everything on the ground as it lies now, and hides what would stand in the water or on the wrong ground
-  function level(tile: Shown, instant: boolean) {
+  function level(tile: Shown, instant: boolean, running = instant) { // running: new waterfalls have been there for a while
     ground.describe(tile.ground, tile.tile, tile.around);
     meadow.level(tile.field, tile);
+    tile.falls = falls.level(tile.falls, tile, running);
+    falls.move(tile.falls, tile.x, 0, tile.z, tile.rot);
     for (const [name, standing] of tile.things) {
       const land = landAt(tile, standing.thing.x, standing.thing.z);
       things.put(standing, name === 'soil' ? 0 : land.height, standing.thing.stands(land), instant);
@@ -53,11 +58,11 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
     fade,
     // site.tile: as it lies in the stack, number: its place there, age: in steps
     add(site: Look, number: number, age: number, instant: boolean): Shown {
-      const grass = site.grass ?? grassOf(number), tile: Shown = { ...site, number, settled: instant ? SETTLE : 0, ground: ground.add(), field: meadow.add(grass, age), things: new Map() };
+      const grass = site.grass ?? grassOf(number), tile: Shown = { ...site, number, settled: instant ? SETTLE : 0, ground: ground.add(), field: meadow.add(grass, age), falls: [], things: new Map() };
       for (const [name, thing] of dress(site.tile, number, grass)) stand(tile, name, thin && name === 'soil' ? slab(thing) : thing, age);
       all.push(tile);
       if (!instant) settling.add(tile);
-      level(tile, true);
+      level(tile, true, instant);
       settle(tile);
       return tile;
     },
@@ -100,7 +105,7 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
         tile.field.age = age;
       }
     },
-    clear() { ground.clear(); things.clear(); meadow.clear(); all = []; queue = []; settling.clear(); },
+    clear() { ground.clear(); things.clear(); meadow.clear(); falls.clear(); all = []; queue = []; settling.clear(); },
     // the season has changed
     repaint() { queue = [...all]; },
     update(dt: number) {
@@ -112,6 +117,7 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
       for (const tile of queue.splice(0, REPAINT)) for (const standing of tile.things.values()) things.paint(standing);
       things.update(dt);
       meadow.update(dt);
+      falls.update(dt);
       ground.flush();
     },
   };

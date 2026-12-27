@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createDaylight } from './daylight';
-import { paintGround } from './ground';
 import { paintMeadow } from './meadow';
+import { paintGround } from './paint';
 import { WORLD } from './instances';
 import { createQuality, SHADOW_EVERY } from './quality';
 import { createBirds, createClouds } from './scenery';

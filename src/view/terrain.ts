@@ -8,7 +8,7 @@ import { groundOf, type Ground, type Patch, type Tile } from '../game/tiles';
 
 export const KINDS: Ground[] = ['meadow', 'forest', 'mountain', 'water'];
 export const kindOf = (patch: Patch) => KINDS.indexOf(groundOf(patch));
-const NONE = 4; // no tile there yet: mountains and lakes end before such a side
+export const NONE = 4; // no tile there yet: mountains and lakes end before such a side
 
 // What lies around a tile, in the order of its own sides. next: across the side,
 // left and right: on both sides of the border between the neighbours i and i + 1, mouths: sides where a neighbour's river runs into this lake
@@ -26,7 +26,7 @@ export function lookAround({ island }: Pick<Game, 'island'>, place: Place, tile:
   };
 }
 
-const way = (side: number) => [Math.cos(side * Math.PI / 3), Math.sin(side * Math.PI / 3)];
+export const way = (side: number) => [Math.cos(side * Math.PI / 3), Math.sin(side * Math.PI / 3)];
 const OWN = INNER * .72, NEXT = INNER * 1.28;
 // where the ground of each side is felt most: own sides, sides across, left and right ones
 const SPOTS = [
@@ -37,7 +37,7 @@ export const RIVER = .4; // half of its width
 const VALLEY = RIVER + .5; // that far from a river mountains are as high as they get. Less than from the river to a corner of the tile: the tile behind it does not know the river
 const MEET = .7; // how wide the water is where three rivers meet
 // A spring: a pool with a cliff behind it, the water falls down from there. All measured along the river, 0 is the middle of the tile
-export const SPRING = { pool: .1, wide: .5, cliff: -.8, high: 1.25, fall: .21 };
+export const SPRING = { pool: .1, wide: .5, cliff: -.8, high: 1.25, lip: -.66, land: -.14, fall: .2 };
 const THREE_ENDS = 6;
 const FOOT = 1.1; // how far from the end of the island a mountain reaches its full height
 const HEART = 2.5, ROCK = .5; // how strongly the heart is felt against one side, how high a lone rock is against a mountain
@@ -110,16 +110,17 @@ const f = (n: number) => n.toFixed(6), list = (spots: number[][]) => `vec2[6](${
 // numbers from 0 to 7, one for each side, in one number
 export const pack = (kinds: number[]) => kinds.reduce((sum, kind, i) => sum + kind * 8 ** i, 0);
 
+export const NOISE_CODE = `
+  uniform sampler2D noiseTable;
+  float cell(ivec2 i) { return texelFetch(noiseTable, i & ${GRID - 1}, 0).r; }
+  float noise(vec2 p) { ivec2 i = ivec2(floor(p)); vec2 f = fract(p); f = f * f * (3. - 2. * f);
+    return mix(mix(cell(i), cell(i + ivec2(1, 0)), f.x), mix(cell(i + ivec2(0, 1)), cell(i + ivec2(1, 1)), f.x), f.y); }`;
 // p: on the tile, w: in the world, ax and az: where the sides of the tile look in the world,
 // grounds: four packs of kinds, inner: the ends of the river, the mouths and the heart
-export const LAND = `
-  uniform sampler2D noiseTable;
+export const LAND = `${NOISE_CODE}
   const float EIGHT[6] = float[6](1., 8., 64., 512., 4096., 32768.);
   const vec2 OWN[6] = ${list(SPOTS[0])}; const vec2 NEXT[6] = ${list(SPOTS[1])};
   const vec2 LEFT[6] = ${list(SPOTS[2])}; const vec2 RIGHT[6] = ${list(SPOTS[3])};
-  float cell(ivec2 i) { return texelFetch(noiseTable, i & ${GRID - 1}, 0).r; }
-  float noise(vec2 p) { ivec2 i = ivec2(floor(p)); vec2 f = fract(p); f = f * f * (3. - 2. * f);
-    return mix(mix(cell(i), cell(i + ivec2(1, 0)), f.x), mix(cell(i + ivec2(0, 1)), cell(i + ivec2(1, 1)), f.x), f.y); }
   vec2 way(float side) { float a = side * ${f(Math.PI / 3)}; return vec2(cos(a), sin(a)); }
   float along(vec2 p, float side, float end) { vec2 d = way(side); return length(p - d * max(end, dot(p, d))); }
   float bend(vec2 p, float side) { return abs(length(p - way(side) * ${f(2 * INNER)}) - ${f(INNER * Math.sqrt(3))}); }

@@ -34,7 +34,7 @@ export function createStack(seasons: Seasons, count: number) {
   const pile = createPile(scene, seasons), places = Array.from({ length: count }, () => {
     const group = new THREE.Group();
     scene.add(group);
-    return { group, tiles: createTiles(group, seasons, 128, true) };
+    return { group, tiles: createTiles(group, seasons, 128, 'stacked') };
   });
   let angle = 0, rise = 0, top = -1; // rise: 1 when a tile was just taken, 0 when the others have moved up, top: number of the tile in hand
   return {

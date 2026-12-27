@@ -3,7 +3,7 @@ import { RIVER, SPRING } from './terrain';
 
 /* ───────── The kinds, for now all of them are in the game to be compared ───────── */
 export const WATERS = ['as before', 'clear', 'mirror', 'cartoon', 'clear + mirror'] as const;
-export const trialWater = { value: 4 }; // number in WATERS
+export const trialWater = { value: 2 }; // number in WATERS. The mirror is chosen for now
 
 const f = (n: number) => n.toFixed(6);
 
@@ -41,11 +41,11 @@ export const WATER = `
     }
     return mix(c, FOAM, .45 * smoothstep(.05, .015, edge));
   }
-  // c: the rock and the pool without it, at: along the river and across it
+  // The stream on top of the cliff and the foam in the pool, the water between them is in falls.ts. c: the rock and the pool without it, at: along the river and across it
   vec3 waterfall(vec3 c, vec2 at) {
     float down = vHeight * 2.5 + at.x * 1.5, wide = ${f(SPRING.fall)} + .05 * (noise(vec2(vHeight * 3. + at.x * 3., 4.)) - .5);
-    float inside = wide - abs(at.y), fall = smoothstep(0., .03, inside) * smoothstep(-1., -.94, at.x) * smoothstep(-.34, -.4, at.x);
-    float far = length((at - vec2(-.36, 0.)) * vec2(1., .8)), foam = smoothstep(.34, .1, far + .16 * noise(vP * 9. + time * .9)) * step(-.42, at.x);
+    float inside = wide - abs(at.y), fall = smoothstep(0., .03, inside) * smoothstep(-1., -.94, at.x) * smoothstep(${f(SPRING.lip + .06)}, ${f(SPRING.lip)}, at.x);
+    float far = length((at - vec2(${f(SPRING.land)}, 0.)) * vec2(1., .8)), foam = smoothstep(.34, .1, far + .16 * noise(vP * 9. + time * .9)) * step(-.42, at.x);
     float streaks = noise(vec2(at.y * 24., down + time * 2.6));
     vec3 light = water * vec3(1.35, 1.3, 1.15), body = mix(mix(water, FOAM, .3), FOAM, smoothstep(.2, .65, streaks));
     if (waterKind == 3) { // flat stripes and foam with a clear border

@@ -68,3 +68,20 @@ test('long grass grows on the meadow, not in the water, and goes when a forest i
   expect(tile.field.parts[0].mesh.geometry.instanceCount).toBe(many);
   trial.grass = null;
 });
+
+test('a river falls over the end of the island until a tile is placed there', () => {
+  const world = new THREE.Object3D(), seasons = createSeasons();
+  seasons.update(1);
+  const tiles = createTiles(world, seasons, 64), river = tileOf(Array(6).fill('meadow'), [0, 3]), sides = () => tile.falls.map(fall => fall.side);
+  const tile = tiles.add(inStack(river), 7, 0, false);
+  expect(sides()).toEqual([0, 3]);
+  expect(tile.falls.every(fall => fall.flow === 0)).toBe(true);
+  for (let i = 0; i < 40; i++) tiles.update(.05);
+  expect(tile.falls.every(fall => fall.flow === 1)).toBe(true);
+  const kept = tile.falls[1];
+  tiles.surround(tile, { ...ALONE, next: [0, 4, 4, 4, 4, 4] }); // a neighbour at the side 0
+  expect(sides()).toEqual([3]);
+  expect(tile.falls[0]).toBe(kept);
+  expect(tiles.add(inStack(tileOf(Array(6).fill('mountain'), [2])), 8, 0, true).falls.map(fall => fall.side)).toEqual([-1, 2]); // a spring
+  expect(createTiles(world, seasons, 64, 'held').add(inStack(river), 7, 0, true).falls).toEqual([]);
+});

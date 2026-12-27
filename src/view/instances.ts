@@ -77,6 +77,7 @@ export class Pool {
     mesh.castShadow = this.shadow.cast;
     mesh.receiveShadow = this.shadow.receive;
     mesh.frustumCulled = false;
+    if (this.material.transparent) mesh.renderOrder = 1; // after the free places
     this.parent.add(mesh);
     return mesh;
   }

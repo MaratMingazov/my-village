@@ -21,7 +21,7 @@ export function createHand(scene: THREE.Scene, seasons: Seasons) {
     return { mesh, opacity, material };
   });
 
-  const ghost = new THREE.Group(), goal = new THREE.Vector3(), tiles = createTiles(ghost, seasons, 128);
+  const ghost = new THREE.Group(), goal = new THREE.Vector3(), tiles = createTiles(ghost, seasons, 128, 'held');
   ghost.visible = false;
   scene.add(ghost);
   let angle = 0, shown: Shown, stood = ''; // stood: where and how the land under the ghost was shaped last

@@ -3,14 +3,9 @@ import * as THREE from 'three';
 import { SIZE } from '../game/hex';
 import type { Tile } from '../game/tiles';
 import { Pool, prepare } from './instances';
-import type { Seasons } from './seasons';
+import { PAINT } from './paint';
 import { kindOf, LAND, NOISE, pack, RIVER, riverEnds, type Around } from './terrain';
 import { trialWater, WATER, WATER_LIGHT, WATER_NORMAL } from './water';
-
-// summer colors, the other seasons are in seasons.ts
-const COLORS = { meadow: '#8db453', forest: '#5f8f45', rock: '#a59b8d', water: '#5fb0c0', sand: '#cbb98a' };
-const PAINT = Object.fromEntries(Object.keys(COLORS).map(name => [name, { value: new THREE.Color() }]));
-export function paintGround(seasons: Seasons) { for (const [name, summer] of Object.entries(COLORS)) seasons.tile(PAINT[name].value, summer); }
 
 const FINE = 8; // how finely a side of the tile is divided, for the slopes
 const THICK = .5;
