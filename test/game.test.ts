@@ -184,3 +184,11 @@ test('an island turns into text and back', () => {
   expect(load(save(game))).toEqual(game);
   expect(() => load('hello')).toThrow();
 });
+
+test('a third of the stack are tiles with a single ground, and every ground is among them', () => {
+  const tiles = Array.from({ length: 4000 }, (_, n) => tileFromStack(8, n)), many: Partial<Record<Ground, number>> = {};
+  for (const { sides } of tiles) if (sides.every(side => !side.river && groundOf(side) === groundOf(sides[0]))) many[groundOf(sides[0])] = (many[groundOf(sides[0])] ?? 0) + 1;
+  const share = (ground: Ground) => (many[ground] ?? 0) / tiles.length;
+  expect(share('meadow') + share('forest') + share('mountain') + share('water')).toBeCloseTo(.35, 1);
+  for (const ground of ['meadow', 'forest', 'mountain', 'water'] as const) expect(share(ground)).toBeGreaterThan(.04);
+});

@@ -39,11 +39,11 @@ const OFTEN: Ground[] = ['meadow', 'meadow', 'meadow', 'meadow', 'forest', 'fore
 // Not in the stack for now, they come back when there is something to do with them. What can lie in the middle of a ground: a pond, a lone rock, a grove, a glade, a green valley, an islet
 export const HEARTS: Record<Ground, Ground[]> = { meadow: ['water', 'mountain', 'forest'], forest: ['meadow', 'water', 'mountain'], mountain: ['water', 'meadow'], water: ['meadow', 'forest', 'mountain'] };
 
-// one, two or three stretches of ground around the tile
-function grounds(r: Random, often: Ground[]): Ground[] {
+// One, two or three stretches of ground around the tile. whole: how often it is only one
+function grounds(r: Random, often: Ground[], whole: number): Ground[] {
   const q = r(), first = pick(r, often), second = pick(r, often.filter(g => g !== first)), third = pick(r, often.filter(g => g !== first && g !== second));
-  if (q < .25) return Array(6).fill(first);
-  if (q < .85) {
+  if (q < whole) return Array(6).fill(first);
+  if (q < whole + (1 - whole) * .8) {
     const wide = 2 + Math.floor(r() * 3);
     return Array.from({ length: 6 }, (_, i) => i < wide ? first : second);
   }
@@ -59,13 +59,13 @@ function riverTile(r: Random): Tile {
     return tileOf(Array.from({ length: 6 }, (_, i) => i === start || wide && (i + 1) % 6 === start || wide && (i + 5) % 6 === start ? front : 'mountain'), [start]);
   }
   const ends = kind < .2 ? MEETING : [0, kind < .6 ? 3 : pick(r, BENDS)];
-  return tileOf(grounds(r, dry), ends.map(end => (start + end) % 6));
+  return tileOf(grounds(r, dry, .25), ends.map(end => (start + end) % 6));
 }
 
 // The tile number n of the stack that belongs to the seed
 export function tileFromStack(seed: number, n: number): Tile {
   const r = seedOf(seed, n, 1);
-  return r() < .3 ? riverTile(r) : tileOf(grounds(r, OFTEN));
+  return r() < .3 ? riverTile(r) : tileOf(grounds(r, OFTEN, .5));
 }
 
 export const FIRST_TILE: Tile = tileOf(['meadow', 'meadow', 'forest', 'forest', 'meadow', 'meadow'], [0, 3]);
