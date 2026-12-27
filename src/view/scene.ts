@@ -33,8 +33,6 @@ export function createScene(onClick: (place: Place, touch: boolean) => void) {
     },
     // the tile in hand and the next ones
     take(next: { tile: Tile; number: number }[]) { hand.take(next[0].tile, next[0].number); stack.show(next); },
-    // another kind of grass was chosen
-    regrow() { for (const part of [island, hand, stack]) part.regrow(); },
     // the tile with the menu, null: none
     mark(place: Place | null) {
       rim.visible = !!place;

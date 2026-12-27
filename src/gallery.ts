@@ -5,13 +5,13 @@ import { keyOf, neighbour, SIDES, toWorld, type Place } from './game/hex';
 import { HEARTS, tileOf, type Ground, type Tile } from './game/tiles';
 import { createButtons, grassButtons, waterButtons } from './try';
 import { START_HOUR } from './view/daylight';
-import { GRASSES, type Grass } from './view/meadow';
+import { bloomAt, type Grass } from './view/meadow';
 import { KINDS, lookAround } from './view/terrain';
 import { createTiles, inStack } from './view/tiles';
 import { createWorld } from './view/world';
 
 const GAP = 4.5, ROW = 6.6, WIDE = 9; // between tiles, between rows, tiles in a row
-interface Shown { x: number; z: number; tile: Tile; around: ReturnType<typeof inStack>['around']; grass?: Grass }
+interface Shown { x: number; z: number; tile: Tile; around: ReturnType<typeof inStack>['around']; grass?: Grass; age?: number } // age: always this one
 interface Label { x: number; z: number; html: string; title?: boolean }
 const shown: Shown[] = [], labels: Label[] = [];
 let row = 0, count = 0;
@@ -19,11 +19,11 @@ let row = 0, count = 0;
 function title(name: string) {
   labels.push({ x: -(WIDE - 1) / 2 * GAP - 2.8, z: row * ROW, html: name, title: true });
 }
-function section(name: string, tiles: { name: string; tile: Tile; grass?: Grass }[]) {
+function section(name: string, tiles: { name: string; tile: Tile; grass?: Grass; age?: number }[]) {
   title(name);
-  tiles.forEach(({ name, tile, grass }, i) => {
+  tiles.forEach(({ name, tile, grass, age }, i) => {
     const x = (i % WIDE - (WIDE - 1) / 2) * GAP, z = (row + Math.floor(i / WIDE)) * ROW;
-    shown.push({ ...inStack(tile), x, z, grass });
+    shown.push({ ...inStack(tile), x, z, grass, age });
     labels.push({ x, z: z + 2.7, html: `<b>${++count}</b><span> ${name}</span>` });
   });
   row += Math.ceil(tiles.length / WIDE);
@@ -31,10 +31,10 @@ function section(name: string, tiles: { name: string; tile: Tile; grass?: Grass 
 const all = (ground: Ground) => Array<Ground>(6).fill(ground);
 const parts = (list: [Ground, number][]) => ({ name: list.map(([ground, n]) => `${ground} ${n}`).join(' · '), tile: tileOf(list.flatMap(([ground, n]) => Array<Ground>(n).fill(ground))) });
 
-const MEADOWS: Record<Grass, string> = { none: 'no grass', carpet: 'C grass', flowers: 'F flowers', wheat: 'W wheat' };
-// every kind of meadow is always there, the buttons for the grass only change the other tiles
+let blooming = 0; // when the third tile is in full bloom
+while (bloomAt(blooming, 2) < 1) blooming++;
 section('One ground', [
-  ...GRASSES.map(grass => ({ name: `meadow · ${MEADOWS[grass]}`, tile: tileOf(all('meadow')), grass })),
+  ...[{ name: 'just placed', age: 0 }, { name: 'grass', age: 40 }, { name: 'in bloom', age: blooming }, { name: 'wheat', age: 40, grass: 'wheat' as const }].map(({ name, ...rest }) => ({ name: `meadow · ${name}`, tile: tileOf(all('meadow')), ...rest })),
   ...KINDS.filter(ground => ground !== 'meadow').map(ground => ({ name: ground, tile: tileOf(all(ground)) })),
 ]);
 section('Two grounds', KINDS.flatMap((a, i) => KINDS.slice(i + 1).flatMap(b => [4, 3, 2].map(n => parts([[a, n], [b, 6 - n]])))));
@@ -81,7 +81,7 @@ addEventListener('hashchange', lookAtNumber);
 let look = 0, age = GROWN; // look: which of the many looks of every tile, age: in steps
 function build() {
   tiles.clear();
-  shown.forEach((site, i) => tiles.add({ ...site, rot: 0 }, 1000 * look + i, age, true));
+  shown.forEach((site, i) => tiles.add({ ...site, rot: 0 }, 1000 * look + i, site.age ?? age, true));
 }
 build();
 createButtons(clock, {
@@ -89,7 +89,7 @@ createButtons(clock, {
   '+10 steps': () => { age += 10; for (let i = 0; i < 10; i++) tiles.step(); },
   'grown': () => { age = GROWN; build(); },
   '🎲 another look': () => { look++; build(); },
-  ...grassButtons(build),
+  ...grassButtons,
   ...waterButtons(),
 });
 

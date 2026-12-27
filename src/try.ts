@@ -3,7 +3,7 @@
 import { apply, spotsFor, upcoming, type Command, type Game } from './game/game';
 import type { Place } from './game/hex';
 import { load, save } from './game/save';
-import { trial, type Grass } from './view/meadow';
+import { trialGold } from './view/meadow';
 import { trialWater, WATERS } from './view/water';
 import { SEASON_DAYS, SEASONS } from './view/seasons';
 
@@ -21,11 +21,7 @@ export function createButtons(clock: Clock, others: Record<string, () => void>) 
   bar.hidden = false;
 }
 
-// buttons for the kinds of grass that are compared. regrow: show the kind that was chosen
-export function grassButtons(regrow: () => void) {
-  const all = (grass: Grass | null) => () => { trial.grass = grass; regrow(); };
-  return { '🌾 mixed': all(null), 'no grass': all('none'), 'C grass': all('carpet'), 'F flowers': all('flowers'), 'W wheat': all('wheat'), 'golden waves': () => { trial.gold.value = 1 - trial.gold.value; } };
-}
+export const grassButtons = { 'golden waves': () => { trialGold.value = 1 - trialGold.value; } };
 
 // buttons for the kinds of water that are compared
 export const waterButtons = () => Object.fromEntries(WATERS.map((name, n) => [`💧${n + 1} ${name}`, () => { trialWater.value = n; }]));
@@ -76,7 +72,7 @@ async function copyIsland(game: Game) {
   try { await navigator.clipboard.writeText(text); alert('The island is copied, now paste it into the chat'); } catch { prompt('Copy this:', text); }
 }
 
-interface Picture { regrow: () => void; onScreen: (place: Place, high?: number) => { x: number; y: number }; handOnScreen: () => { x: number; y: number } }
+interface Picture { onScreen: (place: Place, high?: number) => { x: number; y: number }; handOnScreen: () => { x: number; y: number } }
 // changed: show what has become of the game
 export function createTry(game: Game, clock: Clock, changed: () => void, picture: Picture) {
   const skip = (steps: number) => { while (steps-- > 0) apply(game, { type: 'step' }); changed(); };
@@ -104,6 +100,6 @@ export function createTry(game: Game, clock: Clock, changed: () => void, picture
   Object.assign(window, { village });
   if (location.hash !== '#try') return;
   const numbers = createNumbers(game, picture);
-  createButtons(clock, { '# numbers': () => { numbers.hidden = !numbers.hidden; }, '📋 copy island': () => { void copyIsland(game); }, '+10 steps': () => skip(10), '+50 tiles': () => village.grow(50), ...grassButtons(picture.regrow), ...waterButtons() });
+  createButtons(clock, { '# numbers': () => { numbers.hidden = !numbers.hidden; }, '📋 copy island': () => { void copyIsland(game); }, '+10 steps': () => skip(10), '+50 tiles': () => village.grow(50), ...grassButtons, ...waterButtons() });
   createMeter(game);
 }

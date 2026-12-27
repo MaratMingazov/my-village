@@ -9,15 +9,22 @@ import { PHONE } from './quality';
 import type { Seasons } from './seasons';
 import { kindOf, KINDS, landAt, NOISE, type Site } from './terrain';
 
-/* ───────── The kinds, for now all of them are in the game to be compared ───────── */
-export const GRASSES = ['none', 'carpet', 'flowers', 'wheat'] as const;
-export type Grass = typeof GRASSES[number];
-export const trial = { grass: null as Grass | null, gold: { value: 0 } }; // grass: the same on every tile, null: mixed, gold: 1 when the sun gilds the waves
-export const grassOf = (number: number): Grass => trial.grass ?? GRASSES[Math.floor(seedOf(number, 11, 4)() * GRASSES.length)];
+export type Grass = 'wild' | 'wheat'; // wheat is only in the gallery, it waits for the barn
+export const trialGold = { value: 0 }; // 1 when the sun gilds the waves
+
+/* ───────── The life of a meadow. age: in steps, returns how high something is, 0..1 ───────── */
+const ease = (t: number) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
+// bare at first, then the grass comes and stays
+export const grassAt = (age: number) => ease((age - 8) / 27);
+// Flowers come and wither again and again. Every tile (number) has its own times, and it does not bloom every time
+export function bloomAt(age: number, number: number): number {
+  const own = seedOf(number, 11, 4), since = age - 60 - own() * 40, period = 95 + own() * 50, times = Math.floor(since / period), t = since - times * period;
+  return since < 0 || seedOf(number, times, 12)() > .65 ? 0 : ease(t / 12) * (1 - ease((t - 48) / 14));
+}
+const wheatAt = (age: number) => .28 + .72 * Math.min(1, age / 26);
 
 const DENSE = PHONE ? .5 : 1; // how many of the blades are drawn
 const HUES = ['#fff6e2', '#f2a7bd', '#ffd45e', '#b79be8', '#ef6f5e'].map(c => new THREE.Color(c));
-const AGE = 26; // steps until the grass is as long as it gets
 
 // summer colors, the other seasons are in seasons.ts
 const COLORS = { grass: { root: '#1f4a22', tip: '#7fb548', ear: '#ffffff' }, wheat: { root: '#cfae58', tip: '#e2b64f', ear: '#ecc766' } };
@@ -59,8 +66,8 @@ const FLOWER = shape([.5, .4], (add, index) => {
 });
 
 /* ───────── What a field is made of ───────── */
-// high, thick: size of a blade, droop: how much it bends by itself, where: in the world, does one stand there
-interface Sort { name: string; shape: ReturnType<typeof shape>; points: number[][]; high: number; thick: number; droop: number; paint: keyof typeof PAINT; hues?: true; where?: (x: number, z: number) => boolean }
+// high, thick: size of a blade, droop: how much it bends by itself, where: in the world, does one stand there, grows: how high it is at which age
+interface Sort { name: string; shape: ReturnType<typeof shape>; points: number[][]; high: number; thick: number; droop: number; paint: keyof typeof PAINT; hues?: true; grows: (age: number, number: number) => number; where?: (x: number, z: number) => boolean }
 
 // Points all over a tile: x, z, turn and height. The same for all tiles, nobody sees that. Mixed, so any part of them is spread evenly too
 function pattern(many: number, seed: number, stands = (_x: number, _z: number) => true) {
@@ -72,14 +79,14 @@ function pattern(many: number, seed: number, stands = (_x: number, _z: number) =
   return points.sort((a, b) => a[4] - b[4]).slice(0, Math.ceil(points.length * DENSE));
 }
 const rows = (x: number, z: number) => { const at = (x * .5 + z * .87) / .433; return at - Math.floor(at) < .5; };
-const CARPET: Sort = { name: 'grass', shape: BLADE, points: pattern(1500, 3), high: .52, thick: .062 / Math.sqrt(DENSE), droop: .35, paint: 'grass' };
-const BLOOM: Sort = { name: 'flowers', shape: FLOWER, points: pattern(150, 5), high: .64, thick: .034, droop: .2, paint: 'grass', hues: true, where: (x, z) => Math.sin(x * 1.1 + 2) + Math.sin(z * 1.3 + x * .5) > .1 };
-const SOWN: Sort = { name: 'wheat', shape: EAR, points: pattern(1100, 8, rows), high: .72, thick: .042, droop: .06, paint: 'wheat' };
-const SORTS: Record<Grass, Sort[]> = { none: [], carpet: [CARPET], flowers: [CARPET, BLOOM], wheat: [SOWN] };
+const CARPET: Sort = { name: 'grass', shape: BLADE, points: pattern(1500, 3), high: .52, thick: .062 / Math.sqrt(DENSE), droop: .35, paint: 'grass', grows: grassAt };
+const BLOOM: Sort = { name: 'flowers', shape: FLOWER, points: pattern(150, 5), high: .64, thick: .034, droop: .2, paint: 'grass', hues: true, grows: bloomAt, where: (x, z) => Math.sin(x * 1.1 + 2) + Math.sin(z * 1.3 + x * .5) > .1 };
+const SOWN: Sort = { name: 'wheat', shape: EAR, points: pattern(1100, 8, rows), high: .72, thick: .042, droop: .06, paint: 'wheat', grows: wheatAt };
+const SORTS: Record<Grass, Sort[]> = { wild: [CARPET, BLOOM], wheat: [SOWN] };
 
 function materialOf({ name, thick, droop, paint, hues }: Sort, fade: { value: number }) {
   return prepare(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), fade, shader => {
-    Object.assign(shader.uniforms, PAINT[paint], { noiseTable: NOISE, gold: trial.gold, thick: { value: thick }, droop: { value: droop } });
+    Object.assign(shader.uniforms, PAINT[paint], { noiseTable: NOISE, gold: trialGold, thick: { value: thick }, droop: { value: droop } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec4 blade; attribute float ground; attribute float tone; ${hues ? 'attribute vec3 hue; varying vec3 vHue;' : ''}
@@ -115,12 +122,14 @@ function materialOf({ name, thick, droop, paint, hues }: Sort, fade: { value: nu
 }
 
 /* ───────── The fields of a set of tiles ───────── */
-interface Part { sort: Sort; mesh: THREE.Mesh<THREE.InstancedBufferGeometry> }
-export interface Field { parts: Part[]; age: number; size: number } // age: in steps, size: 0..1, how high it is now
+interface Part { sort: Sort; mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; size: number; goal: number } // size: 0..1, how high it is now, goal: how high it should be
+export interface Field { parts: Part[]; age: number; number: number } // age: in steps, number: of the tile
 const NEAR = new THREE.Sphere(new THREE.Vector3(), 2.9), MEADOW = KINDS.indexOf('meadow');
 const CELL = .36, WIDE = 12, START = -CELL * (WIDE - 1) / 2; // a coarse net over the tile: the land is only looked at there
 const fits = new Float32Array(WIDE * WIDE), heights = new Float32Array(WIDE * WIDE);
-const goal = (age: number) => .28 + .72 * Math.min(1, age / AGE);
+const grow = ({ parts, age, number }: Field) => { for (const part of parts) part.goal = part.sort.grows(age, number); };
+// what has not grown yet or has withered costs nothing
+function raise({ mesh, size }: Part) { mesh.scale.y = Math.max(.001, size); mesh.visible = size > .01 && mesh.geometry.instanceCount > 0; }
 
 export function createMeadow(parent: THREE.Object3D, fade: { value: number }) {
   const all = new Set<Field>(), group = new THREE.Group(), materials = new Map<Sort, THREE.Material>(), free = new Map<Sort, Part[]>();
@@ -139,7 +148,7 @@ export function createMeadow(parent: THREE.Object3D, fade: { value: number }) {
     geometry.boundingSphere = NEAR;
     const mesh = new THREE.Mesh(geometry, materials.get(sort)!);
     group.add(mesh);
-    return { sort, mesh };
+    return { sort, mesh, size: 0, goal: 0 };
   }
   function remove(field: Field) {
     for (const part of field.parts) {
@@ -150,24 +159,26 @@ export function createMeadow(parent: THREE.Object3D, fade: { value: number }) {
   }
 
   return {
-    add(grass: Grass, age: number, size = goal(age)): Field {
-      const field = { parts: SORTS[grass].map(partOf), age, size };
+    add(grass: Grass, number: number, age: number): Field {
+      const field = { parts: SORTS[grass].map(partOf), age, number };
+      grow(field);
+      for (const part of field.parts) part.size = part.goal;
       all.add(field);
       return field;
     },
     remove,
     // grows where the meadow is now, and ends softly at the water, the trees and the rocks
     level(field: Field, site: Site) {
-      if (!field.parts.length) return;
       const { tile, around } = site, any = [...tile.sides, ...tile.heart ? [tile.heart] : []].some(patch => groundOf(patch) === 'meadow') || around.next.includes(kindOf({ relief: 'plain', cover: 'grass' }));
-      if (!any) { for (const { mesh } of field.parts) mesh.visible = false; return; }
+      if (!any) { for (const part of field.parts) { part.mesh.geometry.instanceCount = 0; raise(part); } return; }
       for (let j = 0; j < WIDE; j++) for (let i = 0; i < WIDE; i++) {
         const land = landAt(site, START + i * CELL, START + j * CELL);
         fits[j * WIDE + i] = Math.min((land.share[MEADOW] - .52) * 5, (land.shore - .64) * 9);
         heights[j * WIDE + i] = land.height;
       }
       const c = Math.cos(site.rot), s = Math.sin(site.rot);
-      for (const { sort, mesh } of field.parts) {
+      for (const part of field.parts) {
+        const { sort, mesh } = part;
         const { blade, ground, hue } = mesh.geometry.attributes as Record<string, THREE.InstancedBufferAttribute>;
         let n = 0;
         for (const [x, z, turn, high, luck] of sort.points) {
@@ -183,20 +194,20 @@ export function createMeadow(parent: THREE.Object3D, fade: { value: number }) {
           n++;
         }
         mesh.geometry.instanceCount = n;
-        mesh.visible = n > 0;
+        raise(part);
         for (const attribute of [blade, ground, hue]) if (attribute) attribute.needsUpdate = true;
       }
     },
     move(field: Field, x: number, y: number, z: number, rot: number) {
-      for (const { mesh } of field.parts) { mesh.position.set(x, y, z); mesh.rotation.y = rot; mesh.scale.y = Math.max(.001, field.size); }
+      for (const { mesh } of field.parts) { mesh.position.set(x, y, z); mesh.rotation.y = rot; }
     },
-    step() { for (const field of all) field.age++; },
+    step() { for (const field of all) { field.age++; grow(field); } },
     update(dt: number) {
-      for (const field of all) {
-        const left = goal(field.age) - field.size;
+      for (const { parts } of all) for (const part of parts) {
+        const left = part.goal - part.size;
         if (Math.abs(left) < .001) continue;
-        field.size += left * Math.min(1, dt * 1.5);
-        for (const { mesh } of field.parts) mesh.scale.y = Math.max(.001, field.size);
+        part.size += left * Math.min(1, dt * 1.5);
+        raise(part);
       }
     },
     clear() { for (const field of all) remove(field); },

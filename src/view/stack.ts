@@ -40,7 +40,6 @@ export function createStack(seasons: Seasons, count: number) {
   let angle = 0, rise = 0, top = -1; // rise: 1 when a tile was just taken, 0 when the others have moved up, top: number of the tile in hand
   return {
     repaint() { pile.repaint(); for (const { tiles } of places) tiles.repaint(); },
-    regrow() { for (const { tiles } of places) tiles.regrow(); },
     show(next: { tile: Tile; number: number }[]) {
       next.forEach(({ tile, number }, i) => { places[i].tiles.clear(); places[i].tiles.add(inStack(tile), number, 0, true); });
       if (top >= 0) rise = 1;

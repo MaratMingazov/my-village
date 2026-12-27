@@ -3,7 +3,6 @@ import { expect, test } from 'vitest';
 import { GROWN } from '../src/game/game';
 import { covered, tileOf } from '../src/game/tiles';
 import { createSeasons } from '../src/view/seasons';
-import { trial } from '../src/view/meadow';
 import { ALONE, landAt } from '../src/view/terrain';
 import { createTiles, inStack } from '../src/view/tiles';
 
@@ -54,7 +53,6 @@ test('cutting and planting in a hurry does not confuse the picture', () => {
 });
 
 test('long grass grows on the meadow, not in the water, and goes when a forest is planted', () => {
-  trial.grass = 'carpet';
   const world = new THREE.Object3D(), seasons = createSeasons();
   seasons.update(1);
   const tiles = createTiles(world, seasons, 64), shore = tileOf(['meadow', 'meadow', 'meadow', 'water', 'water', 'water']), site = inStack(shore);
@@ -66,7 +64,10 @@ test('long grass grows on the meadow, not in the water, and goes when a forest i
   expect(tile.field.parts.every(part => !part.mesh.visible)).toBe(true);
   tiles.cover(tile, shore, ALONE);
   expect(tile.field.parts[0].mesh.geometry.instanceCount).toBe(many);
-  trial.grass = null;
+  expect(tile.field.parts.some(part => part.mesh.visible)).toBe(false); // bare again
+  for (let i = 0; i < 40; i++) tiles.step();
+  for (let i = 0; i < 200; i++) tiles.update(.05);
+  expect(tile.field.parts[0].mesh.visible).toBe(true);
 });
 
 test('a river falls over the end of the island until a tile is placed there', () => {

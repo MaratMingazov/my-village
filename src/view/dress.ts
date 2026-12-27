@@ -5,7 +5,7 @@ import { seedOf, type Random } from '../game/random';
 import { groundOf, patches, type Ground, type Tile } from '../game/tiles';
 import { bush, FALL, G1, G2, G3, grass, leafy, PINE, pine, reeds } from './models/nature';
 import { of, P, type Part } from './models/parts';
-import { grassOf } from './meadow';
+import type { Grass } from './meadow';
 import { KINDS, RIVER, riverEnds, type Land } from './terrain';
 
 type Grows = [step: number, size: number][];
@@ -16,15 +16,7 @@ export interface Thing { parts: Part[]; x: number; z: number; rot: number; size:
 export type Dress = Map<string, Thing>;
 
 const SOIL = ['#b98a5b', '#ad7f53', '#c09466'], ROCK = ['#93806f', '#9d8a78', '#877466'], STONE = ['#b3a998', '#a59c90', '#978d80'];
-const PETALS = ['#f6f0e0', '#f0b7c4', '#f3d36b', '#c3a9e2', '#ee8f8c'];
 
-const flower = (r: Random): Part[] => {
-  const color = of(r, PETALS);
-  return Array.from({ length: 4 }, () => {
-    const x = (r() - .5) * .34, z = (r() - .5) * .34, h = .09 + r() * .07;
-    return [P('blade', x, h / 2, z, .014, h, .014, '#7fb04c', { sway: .1, kind: 'grass', snow: -1 }), P('gem', x, h, z, .036, .026, .036, color, { sway: .1, snow: -1 })];
-  }).flat();
-};
 const boulder = (r: Random) => [P('gem', 0, .07, 0, .14 + r() * .12, .13, .13, of(r, STONE)), P('gem', .17, .04, .07, .08, .07, .09, of(r, STONE))];
 const lily = (r: Random) => [P('cyl', 0, .015, 0, .1, .014, .1, '#6f9d50', { snow: -1 }), P('cyl', .17, .012, .06, .07, .012, .07, '#7ba656', { snow: -1 }), ...(r() < .5 ? [P('gem', 0, .045, 0, .045, .035, .045, '#f6b6c1', { snow: -1 })] : [])];
 // what is left of a tree
@@ -35,7 +27,7 @@ export const slab = (soil: Thing): Thing => ({ ...soil, parts: [P('soil', 0, -.6
 
 const share = (land: Land, ground: Ground) => land.share[KINDS.indexOf(ground)];
 
-export function dress(tile: Tile, number: number, meadow = grassOf(number)): Dress {
+export function dress(tile: Tile, number: number, meadow: Grass = 'wild'): Dress {
   const things: Dress = new Map(), own = seedOf(number, 5, 3), soil = 1 + own() * .7, rock = 1.2 + own() * 2.2;
   things.set('soil', { x: 0, z: 0, rot: 0, size: 1, stands: () => true, grows: [], parts: [P('soil', 0, -.5 - soil / 2, 0, 1, soil, 1, of(own, SOIL)), P('rock', 0, -.5 - soil - rock / 2, 0, 1, rock, 1, of(own, ROCK))] });
   const firs = own() < .4 ? .85 : .15; // some woods are mostly fir
@@ -63,13 +55,11 @@ export function dress(tile: Tile, number: number, meadow = grassOf(number)): Dre
     if (r() < .06) put(bush(r, G2), .8, dry, later(r));
     else put(r() < firs ? pine(r, S, PINE) : leafy(r, S, r() < .05 ? FALL : G3), 1, dry, tree(r), S * .1);
   });
-  // Long grass, flowers and wheat are in meadow.ts, this is a meadow without them. No trees: those only grow in a forest
-  if (meadow === 'none') spread('meadow', .43, (put, r) => {
+  // What a bare meadow looks like, long grass, flowers and wheat are in meadow.ts. No trees and bushes: those only grow in a forest
+  if (meadow === 'wild') spread('meadow', .43, (put, r) => {
     const q = r(), open = (land: Land) => share(land, 'meadow') > .55 && land.shore > .66;
     if (q < .34) put(grass(r, 4, G1, .2, .14), 1, open);
-    else if (q < .47) put(flower(r), 1, open, later(r));
-    else if (q < .5) put(bush(r, G2), .65, open, later(r));
-    else if (q < .515) put(boulder(r), .7, open);
+    else if (q < .355) put(boulder(r), .7, open);
   });
   const [from, to] = riverEnds(tile), spring = from >= 0 && to < 0;
   spread('mountain', .5, (put, r, x, z) => {
