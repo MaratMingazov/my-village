@@ -68,6 +68,19 @@ export function tileFromStack(seed: number, n: number): Tile {
   return r() < .3 ? riverTile(r) : tileOf(grounds(r, OFTEN, .5));
 }
 
+// A tile made for one place. around: the sides of the neighbours that touch it, null where nobody lies yet. It always fits there.
+// It may have more grounds than the tiles of the stack: some gaps cannot be filled by any of those
+export function tileToFill(around: readonly (Side | null)[], r: Random): Tile {
+  const all = around.map((_, i) => i), rivers = all.filter(i => around[i]?.river), dry = around.every(side => side?.relief !== 'water');
+  const courses = all.flatMap(start => [[0, 3], ...BENDS.map(end => [0, end]), MEETING].map(ends => ends.map(end => (start + end) % 6)));
+  const possible = rivers.length && dry ? courses.filter(ends => rivers.every(i => ends.includes(i)) && ends.every(i => !around[i] || around[i].river)) : [];
+  const crossed = possible.length ? pick(r, possible) : []; // else the rivers run into a lake
+  const needs = around.map(side => side && (side.river && !crossed.length ? 'water' : groundOf(side)));
+  const turn = r() < .5 ? 1 : -1; // a free side is like the nearest one that is known
+  const like = (i: number): Ground => { for (const by of [0, turn, -turn, 2 * turn, -2 * turn, 3]) { const ground = needs[(i + by + 6) % 6]; if (ground) return ground; } return 'meadow'; };
+  return tileOf(all.map(like), crossed);
+}
+
 export const FIRST_TILE: Tile = tileOf(['meadow', 'meadow', 'forest', 'forest', 'meadow', 'meadow'], [0, 3]);
 
 export const randomSeed = () => Math.floor(rng(Date.now())() * 1e9);

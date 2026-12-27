@@ -5,7 +5,7 @@ import { has, randomSeed } from './game/tiles';
 import { createTry } from './try';
 import { DAY_LENGTH, START_HOUR } from './view/daylight';
 import { createMenu, type Action } from './view/menu';
-import { createScene, SHOWN } from './view/scene';
+import { createScene } from './view/scene';
 
 const STEP = 2.4; // seconds in a step
 const ME = 1; // the player at this computer
@@ -64,7 +64,7 @@ function show(instant = false) {
   if (selected) select(selected); // the trees may have grown up
   if (taken === game.taken) return;
   taken = game.taken;
-  scene.take(Array.from({ length: SHOWN }, (_, n) => ({ tile: upcoming(game, n), number: game.taken + n })));
+  scene.take(game.next.map((tile, n) => ({ tile, number: game.taken + n })));
   findSpots();
 }
 

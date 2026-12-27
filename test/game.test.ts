@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { fromWorld, keyOf, neighbour, opposite, SIDES, toWorld, type Place } from '../src/game/hex';
-import { covered, groundOf, has, patches, sidesFit, tileFromStack, tileOf, turned, type Ground } from '../src/game/tiles';
+import { covered, groundOf, has, patches, sidesFit, tileFromStack, tileOf, tileToFill, turned, type Ground } from '../src/game/tiles';
 import { apply, canCut, closesHole, fits, GROWN, newGame, spotsFor, upcoming } from '../src/game/game';
 import { rng } from '../src/game/random';
 import { load, save } from '../src/game/save';
@@ -57,7 +57,7 @@ test('every ground lies only next to its own kind', () => {
 });
 
 test('a river goes on from a forest into a meadow', () => {
-  const game = load('island 604896523 34 1 0,0,0,-1,-1000,-1000,0'); // the first tile has its river in a forest on side 3, the one in hand has three in meadows
+  const game = load('island 604896523 34 1 GgGgGg,gggggg,gggggg 0,0,0,-1,-1000,-1000,0,GgfFgg'); // the first tile has its river in a forest on side 3, the one in hand has three in meadows
   expect(spotsFor(game, upcoming(game)).find(({ q, r }) => q === -1 && r === 0)?.turns).toEqual([0, 2, 4]);
 });
 
@@ -183,6 +183,7 @@ test('an island turns into text and back', () => {
   apply(game, { type: 'plant', player: 1, q: cut[0].q, r: cut[0].r });
   expect(load(save(game))).toEqual(game);
   expect(() => load('hello')).toThrow();
+  expect(() => load('island 604896523 34 1 0,0,0,-1,-1000,-1000,0')).toThrow(); // from before the tiles were written
 });
 
 test('a third of the stack are tiles with a single ground, and every ground is among them', () => {
@@ -191,4 +192,36 @@ test('a third of the stack are tiles with a single ground, and every ground is a
   const share = (ground: Ground) => (many[ground] ?? 0) / tiles.length;
   expect(share('meadow') + share('forest') + share('mountain') + share('water')).toBeCloseTo(.35, 1);
   for (const ground of ['meadow', 'forest', 'mountain', 'water'] as const) expect(share(ground)).toBeGreaterThan(.04);
+});
+
+test('a tile made for a gap always fits there and keeps to the rules about rivers', () => {
+  const r = rng(9);
+  for (let n = 0; n < 5000; n++) {
+    const around = SIDES.map(side => r() < .7 ? tileFromStack(n, side).sides[side] : null), { sides } = tileToFill(around, r), ends = SIDES.filter(i => sides[i].river);
+    for (const i of SIDES) if (around[i]) expect(sidesFit(sides[i], around[i])).toBe(true);
+    expect([0, 2, 3]).toContain(ends.length);
+    if (ends.length) expect(sides.some(side => side.relief === 'water')).toBe(false);
+    if (ends.length === 2) expect([2, 3, 4]).toContain(ends[1] - ends[0]);
+    if (ends.length === 3) expect([ends[1] - ends[0], ends[2] - ends[1]]).toEqual([2, 2]);
+  }
+});
+
+test('the stack soon brings a tile for a deep gap', () => {
+  // five tiles around the place 0,-1, with a side of every ground
+  const around = ['mmmmmm', 'gggggg', 'wwwwww', 'ffffff', 'gggggg'].map((tile, i) => { const { q, r } = neighbour({ q: 0, r: -1 }, (i + 1) % 6); return `${q},${r},0,${i},0,0,1,${tile}`; });
+  let skips = 0;
+  for (let seed = 0; seed < 40; seed++) {
+    const game = load(`island ${seed} 0 5 wwwwww,wwwwww,wwwwww ${around.join(' ')}`), gap = { q: 0, r: -1 };
+    while (!SIDES.some(turn => fits(game, turned(upcoming(game), turn), gap)) && skips < 4000) { apply(game, { type: 'skip', player: 1 }); skips++; }
+  }
+  expect(skips / 40).toBeLessThan(7);
+});
+
+test('the tiles that can be seen in the stack never change', () => {
+  const game = newGame(5), r = rng(5);
+  for (let n = 0; n < 80; n++) {
+    const [, second, third] = game.next, spots = spotsFor(game, upcoming(game)), spot = spots[Math.floor(r() * spots.length)];
+    apply(game, spot ? { type: 'place', player: 1, q: spot.q, r: spot.r, turn: spot.turns[0] } : { type: 'skip', player: 1 });
+    expect(game.next.slice(0, 2)).toEqual([second, third]);
+  }
 });

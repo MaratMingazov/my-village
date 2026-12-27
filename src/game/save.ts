@@ -1,26 +1,32 @@
-// A whole island as a short line of text, and back. The tiles themselves are not written: the stack of a seed is always the same.
-import { newGame, type Game } from './game';
+// A whole island as a line of text, and back. Every tile is written as it is, so old islands survive changes of the stack.
+import { newGame, SEEN, type Game } from './game';
 import { keyOf } from './hex';
-import { covered, FIRST_TILE, has, tileFromStack, turned } from './tiles';
+import { groundOf, tileOf, type Ground, type Tile } from './tiles';
 
-const tileOfNumber = (seed: number, number: number, turn: number) => number < 0 ? FIRST_TILE : turned(tileFromStack(seed, number), turn);
+// a letter for every side, a big one where a river crosses it, a seventh one for the heart
+const LETTERS: Record<string, Ground> = { g: 'meadow', f: 'forest', m: 'mountain', w: 'water' };
+const letterOf = (ground: Ground) => Object.keys(LETTERS).find(letter => LETTERS[letter] === ground)!;
+const write = ({ sides, heart }: Tile) => [...sides.map(side => side.river ? letterOf(groundOf(side)).toUpperCase() : letterOf(groundOf(side))), ...heart ? [letterOf(groundOf(heart))] : []].join('');
+function read(text: string | undefined): Tile {
+  if (!text || !/^[gfmw]{6}[gfmw]?$/i.test(text)) throw new Error('This is not a saved island, or a very old one');
+  const letters = [...text], grounds = letters.map(letter => LETTERS[letter.toLowerCase()]);
+  return tileOf(grounds.slice(0, 6), letters.flatMap((letter, i) => letter < 'a' ? [i] : []), grounds[6] ?? null);
+}
 
-// seed, step and taken, then for every tile: place, turn, number, born, since and what covers it now, if that was changed
-export function save({ seed, step, taken, island }: Game): string {
-  const tiles = [...island.values()].map(({ q, r, turn, number, born, since, player, tile }) => {
-    const before = tileOfNumber(seed, number, turn), changed = JSON.stringify(before) !== JSON.stringify(tile);
-    return [q, r, turn, number, born, since, player, ...changed ? [has(tile, 'forest') ? 'forest' : 'grass'] : []].join(',');
-  });
-  return [`island ${seed} ${step} ${taken}`, ...tiles].join(' ');
+// seed, step, taken and the next tiles, then for every tile of the island: place, turn, number, born, since, player and what it is
+export function save({ seed, step, taken, next, island }: Game): string {
+  return [`island ${seed} ${step} ${taken} ${next.map(write).join(',')}`, ...[...island.values()].map(({ q, r, turn, number, born, since, player, tile }) => [q, r, turn, number, born, since, player, write(tile)].join(','))].join(' ');
 }
 
 export function load(text: string): Game {
-  const [name, seed, step, taken, ...tiles] = text.trim().split(/\s+/), game = newGame(Number(seed));
+  const [name, seed, step, taken, next = '', ...tiles] = text.trim().split(/\s+/), game = newGame(Number(seed));
   if (name !== 'island' || !tiles.length || [seed, step, taken].some(n => !Number.isInteger(Number(n)))) throw new Error('This is not a saved island');
+  game.next = next.split(',').map(read);
+  if (game.next.length !== SEEN) throw new Error('This is not a saved island, or a very old one');
   game.island.clear();
   for (const line of tiles) {
-    const parts = line.split(','), [q, r, turn, number, born, since, player] = parts.slice(0, 7).map(Number), tile = tileOfNumber(game.seed, number, turn), cover = parts[7];
-    game.island.set(keyOf({ q, r }), { q, r, turn, number, born, since, player, tile: cover === 'grass' || cover === 'forest' ? covered(tile, cover) : tile });
+    const parts = line.split(','), [q, r, turn, number, born, since, player] = parts.slice(0, 7).map(Number);
+    game.island.set(keyOf({ q, r }), { q, r, turn, number, born, since, player, tile: read(parts[7]) });
   }
   return Object.assign(game, { step: Number(step), taken: Number(taken) });
 }

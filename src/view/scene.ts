@@ -1,6 +1,6 @@
 // The picture of the game: the island, the tile in hand and the stack. Shows the game, never changes it.
 import * as THREE from 'three';
-import type { Game, Spot } from '../game/game';
+import { SEEN, type Game, type Spot } from '../game/game';
 import { SIZE, toWorld, type Place } from '../game/hex';
 import type { Tile } from '../game/tiles';
 import { createHand } from './hand';
@@ -10,11 +10,9 @@ import { createPointer } from './pointer';
 import { createStack } from './stack';
 import { createWorld } from './world';
 
-export const SHOWN = 3; // tiles of the stack that can be seen
-
 export function createScene(onClick: (place: Place, touch: boolean) => void) {
   const world = createWorld(), { scene, seasons, controls } = world;
-  const island = createIsland(scene, seasons), hand = createHand(scene, seasons), stack = createStack(seasons, SHOWN), petals = createPetals(scene);
+  const island = createIsland(scene, seasons), hand = createHand(scene, seasons), stack = createStack(seasons, SEEN), petals = createPetals(scene);
   const pointer = createPointer(world.canvas, world.camera, onClick);
   for (const part of [island, hand, stack]) world.onSeason(part.repaint);
 
