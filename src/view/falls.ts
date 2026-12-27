@@ -1,13 +1,14 @@
-// Water that falls: from the cliff of a spring into its pool, and from a river over the end of the island into the air.
+// Water that falls: from the cliff of a spring into its pool, and from rivers and lakes over the end of the island into the air.
 // All waterfalls are one mesh: a curved sheet, some foam and drops. The graphics card moves them.
 // Only the thin sheet is transparent: it covers few pixels. Mist of many transparent layers would be slow on phones.
 import * as THREE from 'three';
-import { INNER, SIDES } from '../game/hex';
+import { INNER, SIDES, SIZE } from '../game/hex';
 import { Pool, prepare } from './instances';
 import { PAINT } from './paint';
-import { landAt, NOISE, NOISE_CODE, NONE, riverEnds, SPRING, way, type Site } from './terrain';
+import { landAt, NOISE, NOISE_CODE, NONE, RIVER, riverEnds, SPRING, way, type Site } from './terrain';
 
-const OVER = { reach: 1, drop: 3.3, wide: .33 }; // over the end of the island: how far out, how deep and half how wide it falls
+const OVER = { reach: 1, drop: 3.3, wide: .33 }; // over the end of the island: how far out, how deep and half how wide a river falls
+const LAKE = { reach: .5, drop: 2 }; // the same for a lake: it is wide, so it falls more quietly
 const GROW = 1.1; // seconds until the water of a new waterfall has come down
 
 /* ───────── The shape ───────── */
@@ -47,9 +48,9 @@ const change = (shader: THREE.WebGLProgramParametersWithUniforms) => {
       vOver = vec2(over, own);
       if (piece.x < .5) {
         float u = position.x, p = position.y, t = p * last - time, along = max(p, 0.);
-        float w = wide * (1. - .22 * smoothstep(0., .35, p) + .4 * along * along) * (1. + .14 * (noise(vec2(own, t * 2.)) - .5));
+        float w = wide * (1. - (wide > .5 ? 0. : .22) * smoothstep(0., .35, p) + (wide > .5 ? .15 : .4) * along * along) * (1. + .14 * (noise(vec2(own, t * 2.)) - .5)); // a river gets narrower as it bends over, a lake keeps its corners closed
         vec2 way = normalize(p < 0. ? vec2(1., 0.) : vec2(reach, -2. * drop * p)), out_ = vec2(-way.y, way.x);
-        float thick = (1. - u * u) * w * .55 * smoothstep(-.2, .25, p) + .3 * wide * (noise(vec2(u * 4. + own, t * 2.2)) - .5) * smoothstep(-.1, .2, p);
+        float thick = (1. - u * u) * min(w, .35) * .55 * smoothstep(-.2, .25, p) + .3 * min(wide, .35) * (noise(vec2(u * wide * 12. + own, t * 2.2)) - .5) * smoothstep(-.1, .2, p);
         spot = vec3((p < 0. ? p * mix(.8, .3, over) : reach * p) + out_.x * thick, -drop * along * along + out_.y * thick, u * w);
         objectNormal = normalize(vec3(out_, u * 1.1));
         vAt = vec4(u * wide, p, t, p - flow * 1.05);
@@ -110,14 +111,22 @@ export function createFalls(parent: THREE.Object3D, fade: { value: number }, ove
   return {
     // The land has changed: which waterfalls are there now, and how high. Returns them
     level(falls: Falls, site: Site, instant: boolean): Falls {
-      const { tile, around } = site, [a, b] = riverEnds(tile);
-      const sides = [...a >= 0 && b < 0 ? [-1] : [], ...overEnds ? SIDES.filter(i => tile.sides[i].river && around.next[i] === NONE) : []];
+      const { tile, around } = site, [a, b] = riverEnds(tile), lake = (i: number) => tile.sides[i].relief === 'water';
+      const sides = [...a >= 0 && b < 0 ? [-1] : [], ...overEnds ? SIDES.filter(i => (tile.sides[i].river || lake(i)) && around.next[i] === NONE) : []];
       for (const fall of falls) if (!sides.includes(fall.side)) { pool.remove(fall.slot); growing.delete(fall); }
       return sides.map(side => {
         const fall = falls.find(fall => fall.side === side) ?? begin(site, side, instant), { slot, x, z } = fall;
         if (side < 0) {
           fall.y = landAt(site, x * 1.1, z * 1.1).height + .02;
           pool.write('fall', slot, [SPRING.land - SPRING.lip, fall.y + .15, SPRING.fall, 0]);
+        } else if (lake(side)) { // as wide as the water is there
+          const [dx, dz] = way(side), wet = (t: number) => landAt(site, dx * INNER - dz * t, dz * INNER + dx * t).shore < RIVER;
+          let from = 0, to = 0;
+          while (from > -SIZE / 2 && wet(from - .05)) from -= .05;
+          while (to < SIZE / 2 && wet(to + .05)) to += .05;
+          const middle = (from + to) / 2;
+          Object.assign(fall, { x: dx * INNER - dz * middle, y: -.19, z: dz * INNER + dx * middle });
+          pool.write('fall', slot, [LAKE.reach, LAKE.drop, (to - from) / 2, 1]);
         } else {
           fall.y = -.19;
           pool.write('fall', slot, [OVER.reach, OVER.drop, OVER.wide, 1]);

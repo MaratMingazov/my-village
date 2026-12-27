@@ -30,13 +30,7 @@ test('there is no step between two tiles', () => {
   }
 });
 
-test('a lake goes to the end of a tile in the stack, on the island a thin bank holds it', () => {
-  const lake = tileOf(['water', 'water', 'water', 'meadow', 'meadow', 'meadow']);
-  for (let place = 0; place < 40; place++) {
-    const stacked: Site = { ...inStack(lake), x: place * 7 }, laid: Site = { ...stacked, around: ALONE };
-    const wet = (site: Site, out: number) => { const [x, z] = way(1); return landAt(site, x * out, z * out).shore < RIVER; }; // in the middle of the side 1
-    expect(wet(stacked, INNER)).toBe(true);
-    expect(wet(laid, INNER)).toBe(false);
-    expect(wet(laid, INNER - .25)).toBe(true);
-  }
+test('a lake goes to the very end of the island', () => {
+  const lake = tileOf(['water', 'water', 'water', 'meadow', 'meadow', 'meadow']), [x, z] = way(1); // the middle of the side 1
+  for (let place = 0; place < 40; place++) expect(landAt({ ...inStack(lake), x: place * 7 }, x * INNER, z * INNER).shore).toBeLessThan(RIVER);
 });

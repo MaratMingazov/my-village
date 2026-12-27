@@ -8,15 +8,12 @@ import { groundOf, type Ground, type Patch, type Tile } from '../game/tiles';
 
 export const KINDS: Ground[] = ['meadow', 'forest', 'mountain', 'water'];
 export const kindOf = (patch: Patch) => KINDS.indexOf(groundOf(patch));
-export const NONE = 4; // no tile there yet: mountains and lakes end before such a side
+export const NONE = 4; // no tile there yet: mountains end before such a side
 
 // What lies around a tile, in the order of its own sides. next: across the side,
 // left and right: on both sides of the border between the neighbours i and i + 1, mouths: sides where a neighbour's river runs into this lake
 export interface Around { next: number[]; left: number[]; right: number[]; mouths: number }
 export const ALONE: Around = { next: Array(6).fill(NONE), left: Array(6).fill(NONE), right: Array(6).fill(NONE), mouths: 0 };
-
-// for a tile that lies nowhere yet: its lake goes to the very end, so one sees that this side is water
-export const afloat = (tile: Tile): Around => ({ ...ALONE, next: tile.sides.map(side => side.relief === 'water' ? KINDS.indexOf('water') : NONE) });
 
 export function lookAround({ island }: Pick<Game, 'island'>, place: Place, tile: Tile, turn: number): Around {
   const at = SIDES.map(i => island.get(keyOf(neighbour(place, (i + turn) % 6))));
@@ -43,7 +40,6 @@ const MEET = .7; // how wide the water is where three rivers meet
 export const SPRING = { pool: .1, wide: .5, cliff: -.8, high: 1.25, lip: -.66, land: -.14, fall: .2 };
 const THREE_ENDS = 6;
 const FOOT = 1.1; // how far from the end of the island a mountain reaches its full height
-const RIM = .15; // how wide the bank is that holds a lake where the island ends
 const HEART = 2.5, ROCK = .5; // how strongly the heart is felt against one side, how high a lone rock is against a mountain
 
 /* ───────── The same random numbers for both ───────── */
@@ -103,8 +99,7 @@ export function landAt({ x: X, z: Z, rot, tile, around }: Site, x: number, z: nu
   const ridge = 1 - abs(2 * noise(wx * .62 + 11, wz * .62 + 5) - 1), rough = noise(wx * 1.9 + 3, wz * 1.9 + 8);
   // the same on both sides of a border between tiles: both of them see the same emptiness at its ends
   const edge = min(FOOT, ...SIDES.filter(i => around.next[i] === NONE).map(i => INNER - x * way(i)[0] - z * way(i)[1]));
-  const lake = share[3] / max(1e-20, 1 - share[NONE]), rim = RIVER + (RIM + (rough - .5) * .1 - edge) * 1.6; // the emptiness does not push the water away, there is only a thin bank
-  const shore = min(river, max(RIVER - (lake - .5) * .9, rim));
+  const lake = share[3] / max(1e-20, 1 - share[NONE]), shore = min(river, RIVER - (lake - .5) * .9); // the emptiness does not push the water away: a lake goes to the very end and falls over it
   const lone = tile.heart?.relief === 'mountain' ? ROCK + (1 - ROCK) * smooth(1, 1.6, hypot(x, z)) : 1;
   const rise = lone * smooth(0, FOOT, edge) * smooth(.4, 1, hill) * (.35 + 1.5 * ridge * ridge + .75 * rough) * smooth(RIVER + .1, VALLEY, river);
   return { share, shore, height: rise + cliffAt(x, z, ends) * (.85 + .3 * rough) - .2 * (1 - smooth(RIVER - .08, RIVER + .2, shore)) };
@@ -171,8 +166,7 @@ export const LAND = `${NOISE_CODE}
     float ridge = 1. - abs(2. * noise(w * .62 + vec2(11., 5.)) - 1.), rough = noise(w * 1.9 + vec2(3., 8.));
     float edge = ${f(FOOT)};
     for (int i = 0; i < 6; i++) if (kindAt(grounds.y, i) > ${f(NONE - .5)}) edge = min(edge, ${f(INNER)} - dot(p, way(float(i))));
-    float lake = kinds.w / max(1e-20, dot(kinds, vec4(1.))), rim = ${f(RIVER)} + (${f(RIM)} + (rough - .5) * .1 - edge) * 1.6;
-    land.shore = min(river, max(${f(RIVER)} - (lake - .5) * .9, rim));
+    land.shore = min(river, ${f(RIVER)} - (kinds.w / max(1e-20, dot(kinds, vec4(1.))) - .5) * .9);
     float lone = abs(inner.w - ${f(KINDS.indexOf('mountain'))}) < .5 ? mix(${f(ROCK)}, 1., smoothstep(1., 1.6, length(p))) : 1.;
     land.height = lone * smoothstep(0., ${f(FOOT)}, edge) * smoothstep(.4, 1., hill) * (.35 + 1.5 * ridge * ridge + .75 * rough) * smoothstep(${f(RIVER + .1)}, ${f(VALLEY)}, river)
       + cliffAt(p, inner) * (.85 + .3 * rough) - .2 * (1. - smoothstep(${f(RIVER - .08)}, ${f(RIVER + .2)}, land.shore));

@@ -7,7 +7,7 @@ import { createFalls, type Falls } from './falls';
 import { createGround } from './ground';
 import { createMeadow, type Field, type Grass } from './meadow';
 import type { Seasons } from './seasons';
-import { afloat, landAt, type Around, type Site } from './terrain';
+import { ALONE, landAt, type Around, type Site } from './terrain';
 import { createThings, type Standing } from './things';
 
 const SETTLE = 1.6; // seconds until a new tile and its trees come to rest
@@ -16,7 +16,7 @@ const STUMPS = 7; // steps until the stumps of a cut forest are gone
 
 export interface Look extends Site { grass?: Grass } // grass: what grows on its meadow, wild if nothing is said
 export interface Shown extends Look { number: number; settled: number; ground: number; field: Field; falls: Falls; things: Map<string, Standing> }
-export const inStack = (tile: Tile): Site => ({ x: 0, z: 0, rot: 0, tile, around: afloat(tile) });
+export const inStack = (tile: Tile): Site => ({ x: 0, z: 0, rot: 0, tile, around: ALONE });
 
 export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: number, where: 'laid' | 'held' | 'stacked' = 'laid') { // held: rivers do not fall over the end, stacked: also without the deep ground below
   const thin = where === 'stacked';
