@@ -79,8 +79,8 @@ function pattern(many: number, seed: number, stands = (_x: number, _z: number) =
   return points.sort((a, b) => a[4] - b[4]).slice(0, Math.ceil(points.length * DENSE));
 }
 const rows = (x: number, z: number) => { const at = (x * .5 + z * .87) / .433; return at - Math.floor(at) < .5; };
-const CARPET: Sort = { name: 'grass', shape: BLADE, points: pattern(1500, 3), high: .52, thick: .062 / Math.sqrt(DENSE), droop: .35, paint: 'grass', grows: grassAt };
-const BLOOM: Sort = { name: 'flowers', shape: FLOWER, points: pattern(150, 5), high: .64, thick: .034, droop: .2, paint: 'grass', hues: true, grows: bloomAt, where: (x, z) => Math.sin(x * 1.1 + 2) + Math.sin(z * 1.3 + x * .5) > .1 };
+const CARPET: Sort = { name: 'grass', shape: BLADE, points: pattern(1500, 3), high: .38, thick: .062 / Math.sqrt(DENSE), droop: .35, paint: 'grass', grows: grassAt };
+const BLOOM: Sort = { name: 'flowers', shape: FLOWER, points: pattern(150, 5), high: .47, thick: .034, droop: .2, paint: 'grass', hues: true, grows: bloomAt, where: (x, z) => Math.sin(x * 1.1 + 2) + Math.sin(z * 1.3 + x * .5) > .1 };
 const SOWN: Sort = { name: 'wheat', shape: EAR, points: pattern(1100, 8, rows), high: .72, thick: .042, droop: .06, paint: 'wheat', grows: wheatAt };
 const SORTS: Record<Grass, Sort[]> = { wild: [CARPET, BLOOM], wheat: [SOWN] };
 
