@@ -36,7 +36,7 @@ export function dress(tile: Tile, number: number, meadow: Grass = 'wild'): Dress
   // so what stands there does not depend on the rest of the tile
   type Put = (parts: Part[], size: number, stands: Thing['stands'], grows?: Grows, trunk?: number) => void;
   const spread = (name: Ground | 'shore', step: number, plant: (put: Put, r: Random, x: number, z: number) => void) => {
-    const sides = SIDES.filter(i => name === 'shore' || groundOf(tile.sides[i]) === name).map(i => [Math.cos(i * Math.PI / 3) * 1.25, Math.sin(i * Math.PI / 3) * 1.25]);
+    const sides = SIDES.filter(i => name === 'shore' || !tile.sides[i].river && groundOf(tile.sides[i]) === name).map(i => [Math.cos(i * Math.PI / 3) * 1.25, Math.sin(i * Math.PI / 3) * 1.25]);
     const wide = Math.ceil(4 / step), kind = ['shore', ...KINDS].indexOf(name), heart = tile.heart && (name === 'shore' || groundOf(tile.heart) === name);
     for (let n = 0; n < wide * wide; n++) {
       const r = seedOf(number, n, 20 + kind), x = -2 + (n % wide) * step + (r() - .5) * step * .7, z = -2 + Math.floor(n / wide) * step + (r() - .5) * step * .7;

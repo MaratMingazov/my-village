@@ -17,7 +17,8 @@ const patchOf = (ground: Ground): Patch => ground === 'mountain' || ground === '
 export const tileOf = (grounds: readonly Ground[], crossed: readonly number[] = [], heart: Ground | null = null): Tile =>
   ({ sides: grounds.map((ground, i) => ({ ...patchOf(ground), river: crossed.includes(i) })), heart: heart && patchOf(heart) });
 
-export const patches = ({ sides, heart }: Tile): readonly Patch[] => heart ? [...sides, heart] : sides;
+// what one sees on the tile. The ground of a side with a river is not seen: its banks look like the sides next to it
+export const patches = ({ sides, heart }: Tile): readonly Patch[] => [...sides.filter(side => !side.river), ...heart ? [heart] : []];
 export const has = (tile: Tile, cover: Cover) => patches(tile).some(patch => patch.cover === cover);
 // the same land with another cover on all of its plain
 export function covered({ sides, heart }: Tile, cover: Cover): Tile {

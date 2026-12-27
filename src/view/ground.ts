@@ -4,7 +4,7 @@ import { SIZE } from '../game/hex';
 import type { Tile } from '../game/tiles';
 import { Pool, prepare } from './instances';
 import { PAINT } from './paint';
-import { kindOf, LAND, NOISE, pack, RIVER, riverEnds, type Around } from './terrain';
+import { kindOf, kindOfSide, LAND, NOISE, pack, RIVER, riverEnds, type Around } from './terrain';
 import { WATER, WATER_NORMAL } from './water';
 
 const FINE = 8; // how finely a side of the tile is divided, for the slopes
@@ -87,7 +87,7 @@ export function createGround(parent: THREE.Object3D, fade: { value: number }, ca
   return {
     add: () => pool.add(),
     describe(slot: number, tile: Tile, { next, left, right, mouths }: Around) {
-      pool.write('grounds', slot, [tile.sides.map(kindOf), next, left, right].map(pack));
+      pool.write('grounds', slot, [tile.sides.map(kindOfSide), next, left, right].map(pack));
       pool.write('inner', slot, [...riverEnds(tile), mouths, tile.heart ? kindOf(tile.heart) : -1]);
     },
     move(slot: number, x: number, y: number, z: number, rot: number) {

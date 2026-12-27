@@ -4,10 +4,12 @@ import * as THREE from 'three';
 import { INNER, keyOf, neighbour, opposite, SIDES, type Place } from '../game/hex';
 import { rng } from '../game/random';
 import type { Game } from '../game/game';
-import { groundOf, type Ground, type Patch, type Tile } from '../game/tiles';
+import { groundOf, type Ground, type Patch, type Side, type Tile } from '../game/tiles';
 
 export const KINDS: Ground[] = ['meadow', 'forest', 'mountain', 'water'];
 export const kindOf = (patch: Patch) => KINDS.indexOf(groundOf(patch));
+const BANK = 5; // a side with a river has no ground of its own: each of its banks goes on with the ground of the side next to it
+export const kindOfSide = (side: Side) => side.river ? BANK : kindOf(side);
 export const NONE = 4; // no tile there yet: mountains end before such a side
 
 // What lies around a tile, in the order of its own sides. next: across the side,
@@ -17,7 +19,7 @@ export const ALONE: Around = { next: Array(6).fill(NONE), left: Array(6).fill(NO
 
 export function lookAround({ island }: Pick<Game, 'island'>, place: Place, tile: Tile, turn: number): Around {
   const at = SIDES.map(i => island.get(keyOf(neighbour(place, (i + turn) % 6))));
-  const kind = (i: number, side: number) => { const other = at[i % 6]; return other ? kindOf(other.tile.sides[side % 6]) : NONE; };
+  const kind = (i: number, side: number) => { const other = at[i % 6]; return other ? kindOfSide(other.tile.sides[side % 6]) : NONE; };
   return {
     next: SIDES.map(i => kind(i, opposite(i + turn))),
     left: SIDES.map(i => kind(i, i + turn + 2)),
@@ -87,19 +89,20 @@ export function landAt({ x: X, z: Z, rot, tile, around }: Site, x: number, z: nu
   const bx = (noise(wx * 1.6, wz * 1.6) - .5) * .7, bz = (noise(wx * 1.6 + 31, wz * 1.6 + 31) - .5) * .7; // the borders are not straight
   const qx = x + bx * c - bz * s, qz = z + bx * s + bz * c, share = [0, 0, 0, 0, 0];
   if (tile.heart) share[kindOf(tile.heart)] += HEART * Math.exp(-3.5 * (qx * qx + qz * qz));
-  [tile.sides.map(kindOf), around.next, around.left, around.right].forEach((kinds, k) => kinds.forEach((kind, i) => {
+  [tile.sides.map(kindOfSide), around.next, around.left, around.right].forEach((kinds, k) => kinds.forEach((kind, i) => {
+    if (kind === BANK) return;
     const [sx, sz] = SPOTS[k][i];
     share[kind] += Math.exp(-3.5 * ((qx - sx) ** 2 + (qz - sz) ** 2));
   }));
   const all = share.reduce((a, b) => a + b), hill = share[2] / all; // hill: mountains change more softly than the colors
   for (let i = 0; i < 5; i++) share[i] = (share[i] / all) ** 4;
-  const sum = share.reduce((a, b) => a + b);
+  const sum = max(1e-20, share[0] + share[1] + share[2] + share[3]); // the emptiness around the island does not count
   for (let i = 0; i < 5; i++) share[i] /= sum;
   const ends = riverEnds(tile), river = toRiver(x, z, ends, around.mouths) + (noise(wx * 1.7, wz * 1.7) - .5) * .16;
   const ridge = 1 - abs(2 * noise(wx * .62 + 11, wz * .62 + 5) - 1), rough = noise(wx * 1.9 + 3, wz * 1.9 + 8);
   // the same on both sides of a border between tiles: both of them see the same emptiness at its ends
   const edge = min(FOOT, ...SIDES.filter(i => around.next[i] === NONE).map(i => INNER - x * way(i)[0] - z * way(i)[1]));
-  const lake = share[3] / max(1e-20, 1 - share[NONE]), shore = min(river, RIVER - (lake - .5) * .9); // the emptiness does not push the water away: a lake goes to the very end and falls over it
+  const shore = min(river, RIVER - (share[3] - .5) * .9); // a lake goes to the very end and falls over it
   const lone = tile.heart?.relief === 'mountain' ? ROCK + (1 - ROCK) * smooth(1, 1.6, hypot(x, z)) : 1;
   const rise = lone * smooth(0, FOOT, edge) * smooth(.4, 1, hill) * (.35 + 1.5 * ridge * ridge + .75 * rough) * smooth(RIVER + .1, VALLEY, river);
   return { share, shore, height: rise + cliffAt(x, z, ends) * (.85 + .3 * rough) - .2 * (1 - smooth(RIVER - .08, RIVER + .2, shore)) };
@@ -143,11 +146,11 @@ export const LAND = `${NOISE_CODE}
     return ${f(SPRING.high)} * (1. - smoothstep(-.65, -.42, at.x)) * (1. - smoothstep(.35, .85, length(at - vec2(${f(SPRING.cliff)}, 0.))));
   }
   float kindAt(float packed, int i) { return mod(floor(packed / EIGHT[i]), 8.); }
-  struct Land { vec4 share; float shore; float height; };
+  struct Land { float shore; float height; };
   float none; vec4 kinds;
   void feel(float kind, vec2 d, float strong) {
     float far = dot(d, d);
-    if (far > 4.) return;
+    if (far > 4. || kind > 4.5) return;
     float w = strong * exp(-3.5 * far);
     if (kind < .5) kinds.x += w; else if (kind < 1.5) kinds.y += w; else if (kind < 2.5) kinds.z += w; else if (kind < 3.5) kinds.w += w; else none += w;
   }
@@ -160,12 +163,11 @@ export const LAND = `${NOISE_CODE}
     float all = dot(kinds, vec4(1.)) + none;
     kinds /= all; none /= all;
     float hill = kinds.z;
-    kinds *= kinds; kinds *= kinds; none *= none; none *= none;
-    land.share = kinds / (dot(kinds, vec4(1.)) + none);
+    kinds *= kinds; kinds *= kinds;
     float river = toRiver(p, inner) + (noise(w * 1.7) - .5) * .16;
     float ridge = 1. - abs(2. * noise(w * .62 + vec2(11., 5.)) - 1.), rough = noise(w * 1.9 + vec2(3., 8.));
     float edge = ${f(FOOT)};
-    for (int i = 0; i < 6; i++) if (kindAt(grounds.y, i) > ${f(NONE - .5)}) edge = min(edge, ${f(INNER)} - dot(p, way(float(i))));
+    for (int i = 0; i < 6; i++) if (abs(kindAt(grounds.y, i) - ${f(NONE)}) < .5) edge = min(edge, ${f(INNER)} - dot(p, way(float(i))));
     land.shore = min(river, ${f(RIVER)} - (kinds.w / max(1e-20, dot(kinds, vec4(1.))) - .5) * .9);
     float lone = abs(inner.w - ${f(KINDS.indexOf('mountain'))}) < .5 ? mix(${f(ROCK)}, 1., smoothstep(1., 1.6, length(p))) : 1.;
     land.height = lone * smoothstep(0., ${f(FOOT)}, edge) * smoothstep(.4, 1., hill) * (.35 + 1.5 * ridge * ridge + .75 * rough) * smoothstep(${f(RIVER + .1)}, ${f(VALLEY)}, river)

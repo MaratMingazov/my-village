@@ -34,3 +34,10 @@ test('a lake goes to the very end of the island', () => {
   const lake = tileOf(['water', 'water', 'water', 'meadow', 'meadow', 'meadow']), [x, z] = way(1); // the middle of the side 1
   for (let place = 0; place < 40; place++) expect(landAt({ ...inStack(lake), x: place * 7 }, x * INNER, z * INNER).shore).toBeLessThan(RIVER);
 });
+
+test('each bank of a river looks like the side next to it, not like the side the river crosses', () => {
+  const tile = tileOf(['forest', 'forest', 'forest', 'mountain', 'mountain', 'mountain'], [0, 2]); // the river goes around the side 1
+  const bank = (angle: number) => { const [x, z] = [Math.cos(angle * Math.PI / 180) * 1.7, Math.sin(angle * Math.PI / 180) * 1.7]; return KINDS[landAt(inStack(tile), x, z).share.slice(0, 4).reduce((best, share, i, all) => share > all[best] ? i : best, 0)]; };
+  expect([90, 60, 30].map(bank)).toEqual(['forest', 'forest', 'forest']);
+  expect([145, 180, 240, 335].map(bank)).toEqual(['mountain', 'mountain', 'mountain', 'mountain']);
+});
