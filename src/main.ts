@@ -1,5 +1,7 @@
 // Ties everything together: the game, what the player does, the clock and the picture.
-import { apply, canCut, canPlant, newGame, spotsFor, upcoming, type Spot } from './game/game';
+import { apply, canCut, canPlant, newGame } from './game/game';
+import { spotsFor, type Spot } from './game/placing';
+import { upcoming } from './game/stack';
 import { keyOf, type Place } from './game/hex';
 import { has, randomSeed } from './game/tiles';
 import { createTry } from './try';

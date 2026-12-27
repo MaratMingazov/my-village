@@ -1,5 +1,6 @@
 // A whole island as a line of text, and back. Every tile is written as it is, so old islands survive changes of the stack.
-import { newGame, SEEN, type Game } from './game';
+import { newGame, type Game } from './game';
+import { SEEN } from './stack';
 import { keyOf } from './hex';
 import { groundOf, tileOf, type Ground, type Tile } from './tiles';
 

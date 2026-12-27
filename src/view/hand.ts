@@ -1,6 +1,7 @@
 // The tile in hand: the places where it fits and the tile itself, hovering over one of them.
 import * as THREE from 'three';
-import type { Game, Spot } from '../game/game';
+import type { Game } from '../game/game';
+import type { Spot } from '../game/placing';
 import { SIZE, toWorld } from '../game/hex';
 import type { Tile } from '../game/tiles';
 import type { Seasons } from './seasons';

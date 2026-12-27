@@ -1,6 +1,8 @@
 // The picture of the game: the island, the tile in hand and the stack. Shows the game, never changes it.
 import * as THREE from 'three';
-import { SEEN, type Game, type Spot } from '../game/game';
+import type { Game } from '../game/game';
+import type { Spot } from '../game/placing';
+import { SEEN } from '../game/stack';
 import { SIZE, toWorld, type Place } from '../game/hex';
 import type { Tile } from '../game/tiles';
 import { createHand } from './hand';

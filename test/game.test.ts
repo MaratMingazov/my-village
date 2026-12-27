@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
 import { fromWorld, keyOf, neighbour, opposite, SIDES, toWorld, type Place } from '../src/game/hex';
 import { covered, groundOf, has, patches, sidesFit, tileFromStack, tileOf, tileToFill, turned, type Ground } from '../src/game/tiles';
-import { apply, canCut, closesHole, fits, GROWN, newGame, spotsFor, upcoming } from '../src/game/game';
+import { apply, canCut, GROWN, newGame } from '../src/game/game';
+import { closesHole, fits, spotsFor } from '../src/game/placing';
+import { upcoming } from '../src/game/stack';
 import { rng } from '../src/game/random';
 import { load, save } from '../src/game/save';
 

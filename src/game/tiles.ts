@@ -28,7 +28,7 @@ export function covered({ sides, heart }: Tile, cover: Cover): Tile {
 
 // A river must go on or run into a lake
 export const riversFit = (a: Side, b: Side) => a.river === b.river || (a.river ? b : a).relief === 'water';
-// The whole rule about neighbours, on trial: a side is one thing, a river or a ground, and lies only next to its own kind.
+// The whole rule about neighbours: a side is one thing, a river or a ground, and lies only next to its own kind.
 // What grows on the banks of a river does not matter, and a river may also run into a lake
 export const sidesFit = (a: Side, b: Side) => a.river || b.river ? riversFit(a, b) : groundOf(a) === groundOf(b);
 

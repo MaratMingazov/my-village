@@ -1,6 +1,8 @@
 // For trying things out. In the console: village.hour = 20, village.season = 'winter', village.grow(50) places tiles by itself,
 // village.skip(30) lets 30 steps pass, village.save() gives the island as text and village.load(text) shows it again. Buttons for the time and the seasons are only there at the address with #try.
-import { apply, spotsFor, upcoming, type Command, type Game } from './game/game';
+import { apply, type Command, type Game } from './game/game';
+import { spotsFor } from './game/placing';
+import { upcoming } from './game/stack';
 import type { Place } from './game/hex';
 import { load, save } from './game/save';
 import { trialGold } from './view/meadow';
