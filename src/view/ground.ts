@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { SIZE } from '../game/hex';
 import type { Tile } from '../game/tiles';
-import { Pool, prepare } from './instances';
+import { Pool, prepare, type Fade } from './instances';
 import { PAINT } from './paint';
 import { kindOf, kindOfSide, LAND, NOISE, pack, RIVER, riverEnds, type Around } from './terrain';
 import { WATER, WATER_NORMAL } from './water';
@@ -79,7 +79,7 @@ function color(shader: THREE.WebGLProgramParametersWithUniforms) {
     .replace('#include <normal_fragment_maps>', WATER_NORMAL);
 }
 
-export function createGround(parent: THREE.Object3D, fade: { value: number }, capacity: number) {
+export function createGround(parent: THREE.Object3D, fade: Fade, capacity: number) {
   const material = prepare(new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true, shadowSide: THREE.DoubleSide }), fade, color, 'ground');
   const shadow = prepare(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), fade, shape, 'ground shadow'); // mountains throw shadows
   const pool = new Pool(parent, GEOMETRY, material, { grounds: 4, inner: 4 }, { cast: true, receive: true }, capacity, shadow);

@@ -1,7 +1,7 @@
 // Everything that stands on the tiles: draws it, lets it grow, fall and disappear. Knows nothing about tiles.
 import * as THREE from 'three';
 import type { Thing } from './dress';
-import { createParts, type Pool } from './instances';
+import { createParts, type Pool, type Fade } from './instances';
 import type { Part } from './models/parts';
 import type { Seasons } from './seasons';
 
@@ -18,7 +18,7 @@ const smooth = (q: number) => q * q * (3 - 2 * q);
 const spring = (q: number) => 1 + 2.2 * (q - 1) ** 3 + 1.2 * (q - 1) ** 2; // slight overshoot
 const sizeAt = ({ grows }: Thing, age: number) => grows.reduce((size, [step, next]) => age >= step ? next : size, 1);
 
-export function createThings(parent: THREE.Object3D, seasons: Seasons, fade: { value: number }, capacity: number) {
+export function createThings(parent: THREE.Object3D, seasons: Seasons, fade: Fade, capacity: number) {
   const parts = createParts(parent, fade, capacity);
   const moving = new Set<Standing>(), aging = new Set<Standing>(); // aging: those that are not grown up yet or will go some day
 

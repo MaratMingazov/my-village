@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SIZE } from '../game/hex';
 import type { Geo, Part } from './models/parts';
+import { STILL, WAVES, WAVE_CODE, WAVE_LIFT } from './waves';
 
 const triangle = new THREE.Shape([new THREE.Vector2(-.5, 0), new THREE.Vector2(.5, 0), new THREE.Vector2(0, 1)]);
 const GEO: Record<Geo, THREE.BufferGeometry> = {
@@ -21,13 +22,17 @@ const GEO: Record<Geo, THREE.BufferGeometry> = {
 // the same for everything in the world
 export const WORLD = { time: { value: 0 }, snow: { value: 0 } };
 
-// Makes a material see WORLD and fade. fade: below 1 the thing turns into a fine sieve, so nothing has to be sorted
-export function prepare<M extends THREE.Material>(material: M, fade: { value: number }, change: (shader: THREE.WebGLProgramParametersWithUniforms) => void, key: string): M {
+// How a set of tiles is shown. value: below 1 it turns into a fine sieve, so nothing has to be sorted, waves: do the waves of the island lift it
+export interface Fade { value: number; waves?: boolean }
+
+// Makes a material see WORLD, fade and the waves
+export function prepare<M extends THREE.Material>(material: M, fade: Fade, change: (shader: THREE.WebGLProgramParametersWithUniforms) => void, key: string): M {
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { time: WORLD.time, snow: WORLD.snow, fade });
+    Object.assign(shader.uniforms, { time: WORLD.time, snow: WORLD.snow, fade, waves: WAVES.waves, waving: fade.waves && !(material instanceof THREE.MeshDepthMaterial) ? WAVES.waving : STILL });
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', 'uniform float fade, time;\n#include <common>')
       .replace('#include <clipping_planes_fragment>', `if (fade < .99 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) > fade) discard;`);
     change(shader);
+    shader.vertexShader = shader.vertexShader.replace('void main() {', `${WAVE_CODE}\nvoid main() {`).replace(/\}\s*$/, `${WAVE_LIFT}\n}`);
   };
   material.customProgramCacheKey = () => key;
   return material;
@@ -107,7 +112,7 @@ export class Pool {
 }
 
 // all the pools the parts of models need, inside of one object
-export function createParts(parent: THREE.Object3D, fade: { value: number }, capacity: number) {
+export function createParts(parent: THREE.Object3D, fade: Fade, capacity: number) {
   const pools = new Map<string, Pool>();
   const plain = prepare(new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }), fade, windAndSnow, 'part');
   const glowing = prepare(new THREE.MeshBasicMaterial(), fade, windAndSnow, 'glow');

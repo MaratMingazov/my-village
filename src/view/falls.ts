@@ -3,7 +3,7 @@
 // Only the thin sheet is transparent: it covers few pixels. Mist of many transparent layers would be slow on phones.
 import * as THREE from 'three';
 import { INNER, SIDES } from '../game/hex';
-import { Pool, prepare } from './instances';
+import { Pool, prepare, type Fade } from './instances';
 import { PAINT } from './paint';
 import { landAt, NOISE, NOISE_CODE, NONE, riverEnds, SPRING, way, type Site } from './terrain';
 
@@ -96,7 +96,7 @@ const change = (shader: THREE.WebGLProgramParametersWithUniforms) => {
 interface Fall { side: number; slot: number; x: number; y: number; z: number; turn: number; flow: number }
 export type Falls = Fall[];
 
-export function createFalls(parent: THREE.Object3D, fade: { value: number }, overEnds: boolean) { // overEnds: do rivers fall from the end of the island
+export function createFalls(parent: THREE.Object3D, fade: Fade, overEnds: boolean) { // overEnds: do rivers fall from the end of the island
   const material = prepare(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, transparent: true }), fade, change, 'fall');
   const pool = new Pool(parent, GEOMETRY, material, { fall: 4, flow: 1 }, { cast: false, receive: true }, 16), matrix = new THREE.Matrix4(), growing = new Set<Fall>();
 

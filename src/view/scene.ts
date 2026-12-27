@@ -10,7 +10,10 @@ import { createIsland } from './island';
 import { createPetals } from './petals';
 import { createPointer } from './pointer';
 import { createStack } from './stack';
+import { startWave } from './waves';
 import { createWorld } from './world';
+
+const PLACED = .5, TOUCHED = .35; // how strong the wave from a new tile is, and from one that was clicked
 
 export function createScene(onClick: (place: Place, touch: boolean) => void) {
   const world = createWorld(), { scene, seasons, controls } = world;
@@ -29,8 +32,10 @@ export function createScene(onClick: (place: Place, touch: boolean) => void) {
     onFrame: world.onFrame,
     sync(game: Game, instant = false) {
       const fresh = island.sync(game, instant);
-      if (!instant && fresh.length < 5) for (const { x, z } of fresh) petals.rise(x, z);
+      if (!instant && fresh.length < 5) for (const { x, z } of fresh) { petals.rise(x, z); startWave(x, z, PLACED); }
     },
+    // a tile of the island was clicked
+    touch(place: Place) { const { x, z } = toWorld(place); startWave(x, z, TOUCHED); },
     // the tile in hand and the next ones
     take(next: { tile: Tile; number: number }[]) { hand.take(next[0].tile, next[0].number); stack.show(next); },
     // the tile with the menu, null: none

@@ -5,6 +5,7 @@ import type { Tile } from '../game/tiles';
 import { dress, slab, stump, type Thing } from './dress';
 import { createFalls, type Falls } from './falls';
 import { createGround } from './ground';
+import type { Fade } from './instances';
 import { createMeadow, type Field, type Grass } from './meadow';
 import type { Seasons } from './seasons';
 import { ALONE, landAt, type Around, type Site } from './terrain';
@@ -20,7 +21,7 @@ export const inStack = (tile: Tile): Site => ({ x: 0, z: 0, rot: 0, tile, around
 
 export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: number, where: 'laid' | 'held' | 'stacked' = 'laid') { // held: rivers do not fall over the end, stacked: also without the deep ground below, and meadows are empty, so nobody takes their tufts for trees
   const thin = where === 'stacked';
-  const fade = { value: 1 }, ground = createGround(parent, fade, Math.ceil(capacity / 8)), things = createThings(parent, seasons, fade, capacity), meadow = createMeadow(parent, fade), falls = createFalls(parent, fade, where === 'laid');
+  const fade: Fade = { value: 1, waves: where === 'laid' }, ground = createGround(parent, fade, Math.ceil(capacity / 8)), things = createThings(parent, seasons, fade, capacity), meadow = createMeadow(parent, fade), falls = createFalls(parent, fade, where === 'laid');
   let all: Shown[] = [], queue: Shown[] = [];
   const settling = new Set<Shown>();
 

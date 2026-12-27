@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { fromWorld, INNER } from '../game/hex';
 import { seedOf } from '../game/random';
 import { groundOf } from '../game/tiles';
-import { prepare } from './instances';
+import { prepare, type Fade } from './instances';
 import { PHONE } from './quality';
 import type { Seasons } from './seasons';
 import { kindOf, KINDS, landAt, NOISE, type Site } from './terrain';
@@ -84,7 +84,7 @@ const BLOOM: Sort = { name: 'flowers', shape: FLOWER, points: pattern(150, 5), h
 const SOWN: Sort = { name: 'wheat', shape: EAR, points: pattern(1100, 8, rows), high: .72, thick: .042, droop: .06, paint: 'wheat', grows: wheatAt };
 const SORTS: Record<Grass, Sort[]> = { wild: [CARPET, BLOOM], wheat: [SOWN] };
 
-function materialOf({ name, thick, droop, paint, hues }: Sort, fade: { value: number }) {
+function materialOf({ name, thick, droop, paint, hues }: Sort, fade: Fade) {
   return prepare(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), fade, shader => {
     Object.assign(shader.uniforms, PAINT[paint], { noiseTable: NOISE, gold: trialGold, thick: { value: thick }, droop: { value: droop } });
     shader.vertexShader = shader.vertexShader
@@ -131,7 +131,7 @@ const grow = ({ parts, age, number }: Field) => { for (const part of parts) part
 // what has not grown yet or has withered costs nothing
 function raise({ mesh, size }: Part) { mesh.scale.y = Math.max(.001, size); mesh.visible = size > .01 && mesh.geometry.instanceCount > 0; }
 
-export function createMeadow(parent: THREE.Object3D, fade: { value: number }) {
+export function createMeadow(parent: THREE.Object3D, fade: Fade) {
   const all = new Set<Field>(), group = new THREE.Group(), materials = new Map<Sort, THREE.Material>(), free = new Map<Sort, Part[]>();
   parent.add(group);
 

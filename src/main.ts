@@ -23,6 +23,7 @@ const spotAt = (place: Place | null) => place && spots.find(s => s.q === place.q
 
 const scene = createScene((place, touch) => {
   const spot = spotAt(place);
+  if (game.island.has(keyOf(place))) scene.touch(place);
   select(selected && keyOf(selected) === keyOf(place) ? null : place);
   if (!touch) { if (spot) put(spot); }
   else if (spot && spot === chosen) rotate(1);

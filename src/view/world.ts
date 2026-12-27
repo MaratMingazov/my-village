@@ -9,6 +9,7 @@ import { createQuality, SHADOW_EVERY } from './quality';
 import { createBirds, createClouds } from './scenery';
 import { createSeasons } from './seasons';
 import { createWalk } from './walk';
+import { updateWaves } from './waves';
 
 export function createWorld() {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -57,7 +58,9 @@ export function createWorld() {
         paintMeadow(seasons);
         for (const repaint of repaints) repaint();
       }
-      walk(Math.max(0, Math.min(.05, time - last)), reach + 4);
+      const dt = Math.max(0, Math.min(.05, time - last));
+      updateWaves(dt);
+      walk(dt, reach + 4);
       last = time;
       controls.update();
       clouds.update(time, reach);
