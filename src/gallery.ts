@@ -42,7 +42,7 @@ section('Three grounds', KINDS.flatMap(without => { const [a, b, c] = KINDS.filt
 section('Rivers', (['meadow', 'forest', 'mountain'] as const).flatMap(ground => Object.entries({ straight: [0, 3], bend: [1, 5], meeting: [1, 3, 5] })
   .map(([name, crossed]) => ({ name: `${name} · ${ground}`, tile: tileOf(all(ground), crossed) }))));
 section('Springs', (['mountain', 'forest', 'meadow'] as const).map(front => ({ name: `spring · ${front}`, tile: tileOf(['mountain', front, front, 'mountain', 'mountain', 'mountain'].map((g, i) => i === 0 ? front : g) as Ground[], [1]) })));
-section('Hearts', KINDS.flatMap(ground => HEARTS[ground].map(heart => ({ name: `${heart} in ${ground}`, tile: tileOf(all(ground), [], heart) }))));
+section('Hearts, not in the stack', KINDS.flatMap(ground => HEARTS[ground].map(heart => ({ name: `${heart} in ${ground}`, tile: tileOf(all(ground), [], heart) }))));
 
 // Seven tiles together, to see how they flow into each other. at: which ground is at a point, river: sides of some tiles that a river crosses
 function group(name: string, column: number, at: (x: number, z: number) => Ground, river: Record<string, number[]> = {}) {

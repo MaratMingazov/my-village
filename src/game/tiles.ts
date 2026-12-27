@@ -36,9 +36,8 @@ export const turned = ({ sides, heart }: Tile, turn: number): Tile => ({ sides: 
 const pick = <T>(r: Random, list: readonly T[]) => list[Math.floor(r() * list.length)];
 const OFTEN: Ground[] = ['meadow', 'meadow', 'meadow', 'meadow', 'forest', 'forest', 'forest', 'forest', 'mountain', 'mountain', 'water', 'water'];
 
-// what can lie in the middle of a ground: a pond, a lone rock, a grove, a glade, a green valley, an islet
+// Not in the stack for now, they come back when there is something to do with them. What can lie in the middle of a ground: a pond, a lone rock, a grove, a glade, a green valley, an islet
 export const HEARTS: Record<Ground, Ground[]> = { meadow: ['water', 'mountain', 'forest'], forest: ['meadow', 'water', 'mountain'], mountain: ['water', 'meadow'], water: ['meadow', 'forest', 'mountain'] };
-const HEART = [.65, .2, 0]; // how often a tile has a heart, with one, two and three grounds around it
 
 // one, two or three stretches of ground around the tile
 function grounds(r: Random, often: Ground[]): Ground[] {
@@ -66,10 +65,7 @@ function riverTile(r: Random): Tile {
 // The tile number n of the stack that belongs to the seed
 export function tileFromStack(seed: number, n: number): Tile {
   const r = seedOf(seed, n, 1);
-  if (r() < .3) return riverTile(r);
-  const sides = grounds(r, OFTEN), kinds = [...new Set(sides)];
-  const common = kinds.find(kind => sides.filter(g => g === kind).length >= 4), heart = pick(r, HEARTS[common ?? 'meadow'].filter(g => !kinds.includes(g)));
-  return tileOf(sides, [], common && r() < HEART[kinds.length - 1] ? heart : null);
+  return r() < .3 ? riverTile(r) : tileOf(grounds(r, OFTEN));
 }
 
 export const FIRST_TILE: Tile = tileOf(['meadow', 'meadow', 'forest', 'forest', 'meadow', 'meadow'], [0, 3]);

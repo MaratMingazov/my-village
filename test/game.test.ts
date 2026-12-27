@@ -157,13 +157,8 @@ test('random games go on with a few skips and never break the rules', () => {
   expect(skipped).toBeLessThan(20 * 150 * .1);
 });
 
-test('a heart is something else than the ground around it, and never lies in the way of a river', () => {
-  const tiles = Array.from({ length: 2000 }, (_, n) => tileFromStack(3, n)), hearts = tiles.filter(tile => tile.heart);
-  expect(hearts.length).toBeGreaterThan(100);
-  for (const { sides, heart } of hearts) {
-    expect(sides.map(groundOf)).not.toContain(groundOf(heart!));
-    expect(sides.some(side => side.river)).toBe(false);
-  }
+test('no tile of the stack has a heart for now', () => {
+  expect(Array.from({ length: 2000 }, (_, n) => tileFromStack(3, n)).every(tile => tile.heart === null)).toBe(true);
 });
 
 test('a heart stays in its place when the tile turns, and is cut and planted with the rest', () => {
