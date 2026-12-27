@@ -1,5 +1,6 @@
 // The stack of tiles in the corner of the screen: the tile in hand hovers on top, the next ones wait under it, the rest is a pile.
 import * as THREE from 'three';
+import { GROWN } from '../game/game';
 import { SIZE } from '../game/hex';
 import type { Tile } from '../game/tiles';
 import type { Seasons } from './seasons';
@@ -40,8 +41,9 @@ export function createStack(seasons: Seasons, count: number) {
   let angle = 0, rise = 0, top = -1; // rise: 1 when a tile was just taken, 0 when the others have moved up, top: number of the tile in hand
   return {
     repaint() { pile.repaint(); for (const { tiles } of places) tiles.repaint(); },
+    // forests are shown grown up, to tell them from meadows. On the island they begin with young trees
     show(next: { tile: Tile; number: number }[]) {
-      next.forEach(({ tile, number }, i) => { places[i].tiles.clear(); places[i].tiles.add(inStack(tile), number, 0, true); });
+      next.forEach(({ tile, number }, i) => { places[i].tiles.clear(); places[i].tiles.add(inStack(tile), number, GROWN, true); });
       if (top >= 0) rise = 1;
       top = next[0].number;
     },

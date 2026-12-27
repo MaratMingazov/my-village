@@ -58,7 +58,7 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
     fade,
     // site.tile: as it lies in the stack, number: its place there, age: in steps
     add(site: Look, number: number, age: number, instant: boolean): Shown {
-      const grass = site.grass ?? 'wild', tile: Shown = { ...site, number, settled: instant ? SETTLE : 0, ground: ground.add(), field: meadow.add(grass, number, age), falls: [], things: new Map() };
+      const grass = site.grass ?? 'wild', tile: Shown = { ...site, number, settled: instant ? SETTLE : 0, ground: ground.add(), field: meadow.add(grass, number, thin ? 0 : age), falls: [], things: new Map() };
       for (const [name, thing] of dress(site.tile, number, grass)) stand(tile, name, thin && name === 'soil' ? slab(thing) : thing, age);
       all.push(tile);
       if (!instant) settling.add(tile);
