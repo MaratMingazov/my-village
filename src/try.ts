@@ -1,6 +1,8 @@
 // For trying things out. In the console: village.hour = 20, village.season = 'winter', village.grow(50) places tiles by itself,
-// village.skip(30) lets 30 steps pass. Buttons for the time and the seasons are only there at the address with #try.
+// village.skip(30) lets 30 steps pass, village.save() gives the island as text and village.load(text) shows it again. Buttons for the time and the seasons are only there at the address with #try.
 import { apply, spotsFor, upcoming, type Command, type Game } from './game/game';
+import type { Place } from './game/hex';
+import { load, save } from './game/save';
 import { trial, type Grass } from './view/meadow';
 import { trialWater, WATERS } from './view/water';
 import { SEASON_DAYS, SEASONS } from './view/seasons';
@@ -40,12 +42,54 @@ function createMeter(game: Game) {
   requestAnimationFrame(count);
 }
 
+// The number of every tile over it, to talk about them. 0 is the first tile, then in the order of the stack. The tile in hand already has the one it will keep
+function createNumbers(game: Game, { onScreen, handOnScreen }: Picture) {
+  const box = Object.assign(document.createElement('div'), { id: 'numbers' }), shown = new Map<string, HTMLElement>();
+  document.querySelector('#hand')!.before(box); // under the buttons
+  const hand = box.appendChild(document.createElement('div'));
+  const put = (element: HTMLElement, x: number, y: number) => { element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`; };
+  const follow = () => {
+    requestAnimationFrame(follow);
+    if (box.hidden) return;
+    for (const [key, placed] of game.island) {
+      let element = shown.get(key);
+      if (!element) {
+        shown.set(key, element = Object.assign(document.createElement('div'), { textContent: String(placed.number + 1) }));
+        box.append(element);
+      }
+      const { x, y } = onScreen(placed, .4), away = x < -30 || y < -30 || x > innerWidth + 30 || y > innerHeight + 30;
+      element.hidden = away;
+      if (!away) put(element, x, y);
+    }
+    const { x, y } = handOnScreen(), number = String(game.taken + 1);
+    if (hand.textContent !== number) hand.textContent = number;
+    if (box.lastChild !== hand) box.append(hand); // over the others
+    put(hand, x, y);
+  };
+  follow();
+  return box;
+}
+
+// the island as text, to send it to somebody who should see the same
+async function copyIsland(game: Game) {
+  const text = save(game);
+  try { await navigator.clipboard.writeText(text); alert('The island is copied, now paste it into the chat'); } catch { prompt('Copy this:', text); }
+}
+
+interface Picture { regrow: () => void; onScreen: (place: Place, high?: number) => { x: number; y: number }; handOnScreen: () => { x: number; y: number } }
 // changed: show what has become of the game
-export function createTry(game: Game, clock: Clock, changed: () => void, regrow: () => void) {
+export function createTry(game: Game, clock: Clock, changed: () => void, picture: Picture) {
   const skip = (steps: number) => { while (steps-- > 0) apply(game, { type: 'step' }); changed(); };
   const village = {
     game, skip,
     apply(command: Command) { const done = apply(game, command); changed(); return done; },
+    save: () => save(game),
+    // only on a page that was just opened: tiles never go away
+    load(text: string) {
+      if (game.island.size > 1) throw new Error('Reload the page first');
+      Object.assign(game, load(text));
+      changed();
+    },
     set hour(h: number) { setHour(clock, h); },
     set season(name: string) { setSeason(clock, SEASONS.indexOf(name)); },
     grow(n: number) {
@@ -58,6 +102,7 @@ export function createTry(game: Game, clock: Clock, changed: () => void, regrow:
   };
   Object.assign(window, { village });
   if (location.hash !== '#try') return;
-  createButtons(clock, { '+10 steps': () => skip(10), '+50 tiles': () => village.grow(50), ...grassButtons(regrow), ...waterButtons() });
+  const numbers = createNumbers(game, picture);
+  createButtons(clock, { '# numbers': () => { numbers.hidden = !numbers.hidden; }, '📋 copy island': () => { void copyIsland(game); }, '+10 steps': () => skip(10), '+50 tiles': () => village.grow(50), ...grassButtons(picture.regrow), ...waterButtons() });
   createMeter(game);
 }

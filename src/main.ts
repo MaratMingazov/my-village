@@ -76,7 +76,7 @@ $('#place').onclick = () => { if (chosen) put(chosen); };
 /* ───────── Clock ───────── */
 let last = 0, sinceStep = 0;
 show(true);
-createTry(game, clock, show, scene.regrow);
+createTry(game, clock, () => { taken = -1; show(); }, scene); // another island may have been loaded
 scene.onFrame(ms => {
   const time = ms / 1000, dt = Math.max(0, Math.min(.05, time - last));
   last = time;

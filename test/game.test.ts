@@ -3,6 +3,7 @@ import { fromWorld, keyOf, neighbour, opposite, SIDES, toWorld, type Place } fro
 import { covered, groundOf, has, patches, sidesFit, tileFromStack, tileOf, turned, type Ground } from '../src/game/tiles';
 import { apply, canCut, closesHole, fits, GROWN, newGame, spotsFor, upcoming } from '../src/game/game';
 import { rng } from '../src/game/random';
+import { load, save } from '../src/game/save';
 
 test('a place survives the way to the world and back', () => {
   for (let q = -5; q <= 5; q++) for (let r = -5; r <= 5; r++) {
@@ -160,4 +161,19 @@ test('a heart stays in its place when the tile turns, and is cut and planted wit
   expect(patches(covered(glade, 'forest')).map(groundOf)).toEqual(Array(7).fill('forest'));
   expect(groundOf(covered(islet, 'grass').heart!)).toBe('meadow');
   expect(has(covered(islet, 'grass'), 'forest')).toBe(false);
+});
+
+test('an island turns into text and back', () => {
+  const game = newGame(11), r = rng(4);
+  for (let n = 0; n < 60; n++) {
+    const spots = spotsFor(game, upcoming(game)), spot = spots[Math.floor(r() * spots.length)];
+    apply(game, { type: 'place', player: 1, q: spot.q, r: spot.r, turn: spot.turns[Math.floor(r() * spot.turns.length)] });
+    apply(game, { type: 'step' });
+  }
+  const cut = [...game.island.values()].filter(placed => canCut(game, placed)).slice(0, 5);
+  expect(cut.length).toBe(5);
+  for (const { q, r } of cut) apply(game, { type: 'cut', player: 1, q, r });
+  apply(game, { type: 'plant', player: 1, q: cut[0].q, r: cut[0].r });
+  expect(load(save(game))).toEqual(game);
+  expect(() => load('hello')).toThrow();
 });

@@ -41,7 +41,8 @@ export function createScene(onClick: (place: Place, touch: boolean) => void) {
       if (place) { const { x, z } = toWorld(place); rim.position.set(x, .04, z); }
     },
     // a point above the middle of a tile, in pixels
-    onScreen(place: Place) { const { x, z } = toWorld(place); return world.onScreen(x, 1.6, z); },
+    onScreen(place: Place, high = 1.6) { const { x, z } = toWorld(place); return world.onScreen(x, high, z); },
+    handOnScreen: stack.onScreen,
     showSpots: (spots: Spot[], turn: number) => hand.showSpots(spots, turn),
     // Returns how dark it is, 0..1
     draw({ dt, time, days, game, over, turn }: { dt: number; game: Game; time: number; days: number; over: Spot | null; turn: number }) {

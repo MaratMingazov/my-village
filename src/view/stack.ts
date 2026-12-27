@@ -36,6 +36,7 @@ export function createStack(seasons: Seasons, count: number) {
     scene.add(group);
     return { group, tiles: createTiles(group, seasons, 128, 'stacked') };
   });
+  const point = new THREE.Vector3(), box = { x: 0, w: 0, h: 0 }; // box: where on the screen the stack is, in pixels from the bottom left
   let angle = 0, rise = 0, top = -1; // rise: 1 when a tile was just taken, 0 when the others have moved up, top: number of the tile in hand
   return {
     repaint() { pile.repaint(); for (const { tiles } of places) tiles.repaint(); },
@@ -44,6 +45,11 @@ export function createStack(seasons: Seasons, count: number) {
       next.forEach(({ tile, number }, i) => { places[i].tiles.clear(); places[i].tiles.add(inStack(tile), number, 0, true); });
       if (top >= 0) rise = 1;
       top = next[0].number;
+    },
+    // the middle of the tile in hand, in pixels
+    onScreen() {
+      const { x, y } = point.copy(places[0].group.position).project(camera);
+      return { x: box.x + (x + 1) / 2 * box.w, y: innerHeight - (y + 1) / 2 * box.h };
     },
     // azimuth: where the camera stands, so the tile looks here as it does on the island
     draw(renderer: THREE.WebGLRenderer, dt: number, turn: number, azimuth: number, night: number) {
@@ -68,6 +74,7 @@ export function createStack(seasons: Seasons, count: number) {
 
       const unit = Math.min(32, innerHeight * .66 / (TOP - BOTTOM), innerWidth * .06); // pixels
       const w = Math.round(unit * WIDTH), h = Math.round(unit * (TOP - BOTTOM)), x = innerWidth - w - Math.round(unit * .4);
+      Object.assign(box, { x, w, h });
       renderer.autoClear = false;
       renderer.setScissorTest(true);
       renderer.setViewport(x, 0, w, h);
