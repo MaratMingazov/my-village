@@ -102,7 +102,7 @@ export function landAt({ x: X, z: Z, rot, tile, around }: Site, x: number, z: nu
   const ridge = 1 - abs(2 * noise(wx * .62 + 11, wz * .62 + 5) - 1), rough = noise(wx * 1.9 + 3, wz * 1.9 + 8);
   // the same on both sides of a border between tiles: both of them see the same emptiness at its ends
   const edge = min(FOOT, ...SIDES.filter(i => around.next[i] === NONE).map(i => INNER - x * way(i)[0] - z * way(i)[1]));
-  const shore = min(river, RIVER - (share[3] - .5) * .9); // a lake goes to the very end and falls over it
+  const shore = min(river, RIVER - (share[3] - .5) * .9); // a lake goes to the very end of the island
   const lone = tile.heart?.relief === 'mountain' ? ROCK + (1 - ROCK) * smooth(1, 1.6, hypot(x, z)) : 1;
   const rise = lone * smooth(0, FOOT, edge) * smooth(.4, 1, hill) * (.35 + 1.5 * ridge * ridge + .75 * rough) * smooth(RIVER + .1, VALLEY, river);
   return { share, shore, height: rise + cliffAt(x, z, ends) * (.85 + .3 * rough) - .2 * (1 - smooth(RIVER - .08, RIVER + .2, shore)) };

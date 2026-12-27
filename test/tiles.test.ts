@@ -85,6 +85,7 @@ test('a river falls over the end of the island until a tile is placed there', ()
   expect(sides()).toEqual([3]);
   expect(tile.falls[0]).toBe(kept);
   expect(tiles.add(inStack(tileOf(Array(6).fill('mountain'), [2])), 8, 0, true).falls.map(fall => fall.side)).toEqual([-1, 2]); // a spring
+  expect(tiles.add(inStack(tileOf(Array(6).fill('water'))), 9, 0, true).falls).toEqual([]); // a lake just ends
   expect(createTiles(world, seasons, 64, 'held').add(inStack(river), 7, 0, true).falls).toEqual([]);
 });
 
