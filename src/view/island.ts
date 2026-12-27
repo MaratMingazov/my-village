@@ -9,11 +9,18 @@ import { createTiles, type Shown } from './tiles';
 
 export function createIsland(scene: THREE.Scene, seasons: Seasons) {
   const tiles = createTiles(scene, seasons, 1024), shown = new Map<string, { tile: Shown; drawn: Tile }>(); // drawn: the tile of the game it was made from
-  let reach = 0, step = 0;
+  let reach = 0, step = 0, island: Game['island'] | null = null;
   return {
     get reach() { return reach; },
     // returns the places of the new tiles
     sync(game: Game, instant = false) {
+      if (island !== game.island) { // another island was loaded
+        tiles.clear();
+        shown.clear();
+        reach = 0;
+        step = game.step;
+        island = game.island;
+      }
       for (; step < game.step; step++) tiles.step();
       const changed = [...game.island.values()].filter(placed => shown.get(keyOf(placed))?.drawn !== placed.tile), fresh: Placed[] = [], around = new Map<string, Placed>();
       for (const placed of changed) {

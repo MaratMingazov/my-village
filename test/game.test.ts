@@ -33,6 +33,14 @@ test('the same seed gives the same stack', () => {
   expect(tileFromStack(7, 3)).not.toEqual(tileFromStack(8, 3));
 });
 
+test('the island begins with seven meadows: one in the middle and six around it', () => {
+  const { island } = newGame(3), tiles = [...island.values()];
+  expect([...island.keys()].sort()).toEqual(['0,0', ...SIDES.map(side => keyOf(neighbour({ q: 0, r: 0 }, side)))].sort());
+  expect(tiles.every(({ tile }) => tile.sides.every(side => !side.river && groundOf(side) === 'meadow'))).toBe(true);
+  expect(new Set(tiles.map(({ number }) => number)).size).toBe(7);
+  expect(tiles.every(({ born, since }) => born === 0 && since === 0)).toBe(true); // their grass is still to grow
+});
+
 test('the rules refuse a taken place, a place away from the island and a broken river', () => {
   // a game whose first tile in hand has a river
   const seed = Array.from({ length: 50 }, (_, n) => n).find(n => upcoming(newGame(n)).sides.some(side => side.river))!;
@@ -41,7 +49,7 @@ test('the rules refuse a taken place, a place away from the island and a broken 
   expect(place(5, 5)).toBe(false);
   const river = spotsFor(game, upcoming(game)).find(s => s.turns.length < 6)!;
   expect(place(river.q, river.r, SIDES.find(t => !river.turns.includes(t)))).toBe(false);
-  expect(game.island.size).toBe(1);
+  expect(game.island.size).toBe(7);
   expect(game.taken).toBe(0);
 });
 
@@ -67,7 +75,7 @@ test('a skipped tile is gone and the next one is in hand', () => {
   const game = newGame(3), next = upcoming(game, 1);
   expect(apply(game, { type: 'skip', player: 1 })).toBe(true);
   expect(upcoming(game)).toEqual(next);
-  expect(game.island.size).toBe(1);
+  expect(game.island.size).toBe(7);
 });
 
 test('a tile remembers the step it was placed at', () => {
@@ -79,7 +87,7 @@ test('a tile remembers the step it was placed at', () => {
 });
 
 test('a forest is cut when it has grown, becomes a meadow and can be planted again', () => {
-  const game = newGame(3), pass = (n: number) => { while (n--) apply(game, { type: 'step' }); }, first = game.island.get('0,0')!;
+  const game = load('island 3 0 0 gggggg,gggggg,gggggg 0,0,0,-1,-1000,-1000,0,GgfFgg'), pass = (n: number) => { while (n--) apply(game, { type: 'step' }); }, first = game.island.get('0,0')!;
   const act = (type: 'cut' | 'plant') => apply(game, { type, player: 1, q: 0, r: 0 });
   const rivers = first.tile.sides.map(side => side.river);
   expect(act('cut')).toBe(true);
@@ -115,7 +123,7 @@ function holes(island: Map<string, Place>): number {
 }
 
 test('a tile must not close a ring around an empty place', () => {
-  const game = newGame(3), lake = tileOf(Array(6).fill('water')), put = (place: Place) => game.island.set(keyOf(place), { ...game.island.get('0,0')!, ...place, tile: lake });
+  const game = load('island 3 0 0 wwwwww,wwwwww,wwwwww 0,0,0,-1,-1000,-1000,0,wwwwww'), lake = tileOf(Array(6).fill('water')), put = (place: Place) => game.island.set(keyOf(place), { ...game.island.get('0,0')!, ...place, tile: lake });
   const middle = { q: 1, r: 0 }, ring = SIDES.map(side => neighbour(middle, side)); // the first tile is ring[3]
   for (const i of [3, 4, 5, 0, 1]) put(ring[i]);
   expect(fits(game, lake, ring[2])).toBe(false);

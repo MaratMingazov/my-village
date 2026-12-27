@@ -36,15 +36,17 @@ function createMeter(game: Game) {
   requestAnimationFrame(count);
 }
 
-// The number of every tile over it, to talk about them. 0 is the first tile, then in the order of the stack. The tile in hand already has the one it will keep
+// The number of every tile over it, to talk about them. 0 is the middle of the first tiles, -1 to -6 lie around it, then in the order of the stack. The tile in hand already has the one it will keep
 function createNumbers(game: Game, { onScreen, handOnScreen }: Picture) {
   const box = Object.assign(document.createElement('div'), { id: 'numbers' }), shown = new Map<string, HTMLElement>();
+  let island = game.island;
   document.querySelector('#hand')!.before(box); // under the buttons
   const hand = box.appendChild(document.createElement('div'));
   const put = (element: HTMLElement, x: number, y: number) => { element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`; };
   const follow = () => {
     requestAnimationFrame(follow);
     if (box.hidden) return;
+    if (island !== game.island) { for (const element of shown.values()) element.remove(); shown.clear(); island = game.island; } // another one was loaded
     for (const [key, placed] of game.island) {
       let element = shown.get(key);
       if (!element) {
@@ -78,9 +80,7 @@ export function createTry(game: Game, clock: Clock, changed: () => void, picture
     game, skip,
     apply(command: Command) { const done = apply(game, command); changed(); return done; },
     save: () => save(game),
-    // only on a page that was just opened: tiles never go away
     load(text: string) {
-      if (game.island.size > 1) throw new Error('Reload the page first');
       Object.assign(game, load(text));
       changed();
     },

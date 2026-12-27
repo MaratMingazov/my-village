@@ -63,7 +63,7 @@ function riverTile(r: Random): Tile {
   return tileOf(grounds(r, dry, .25), ends.map(end => (start + end) % 6));
 }
 
-// The tile number n of the stack that belongs to the seed
+// The tile number n of the stack that belongs to the seed.
 export function tileFromStack(seed: number, n: number): Tile {
   const r = seedOf(seed, n, 1);
   return r() < .3 ? riverTile(r) : tileOf(grounds(r, OFTEN, .5));
@@ -82,6 +82,6 @@ export function tileToFill(around: readonly (Side | null)[], r: Random): Tile {
   return tileOf(all.map(like), crossed);
 }
 
-export const FIRST_TILE: Tile = tileOf(['meadow', 'meadow', 'forest', 'forest', 'meadow', 'meadow'], [0, 3]);
+export const FIRST_TILE: Tile = tileOf(Array(6).fill('meadow')); // the island begins with seven of them
 
 export const randomSeed = () => Math.floor(rng(Date.now())() * 1e9);
