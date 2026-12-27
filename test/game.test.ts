@@ -46,8 +46,26 @@ test('the rules refuse a taken place, a place away from the island and a broken 
 test('a river may run into a lake, but not into a meadow', () => {
   const side = (ground: Ground, river = false) => tileOf([ground], river ? [0] : []).sides[0];
   const river = side('meadow', true), lake = side('water'), meadow = side('meadow');
-  expect(sidesFit(river, lake) && sidesFit(lake, river) && sidesFit(river, river) && sidesFit(lake, meadow)).toBe(true);
+  expect(sidesFit(river, lake) && sidesFit(lake, river) && sidesFit(river, river)).toBe(true);
   expect(sidesFit(river, meadow) || sidesFit(meadow, river)).toBe(false);
+});
+
+test('every ground lies only next to its own kind', () => {
+  const grounds: Ground[] = ['meadow', 'forest', 'mountain', 'water'], side = (ground: Ground, river = false) => tileOf([ground], river ? [0] : []).sides[0];
+  for (const a of grounds) for (const b of grounds) expect(sidesFit(side(a), side(b))).toBe(a === b);
+  expect(sidesFit(side('meadow', true), side('mountain', true))).toBe(true); // the banks of a river do not matter
+});
+
+test('a river goes on from a forest into a meadow', () => {
+  const game = load('island 604896523 34 1 0,0,0,-1,-1000,-1000,0'); // the first tile has its river in a forest on side 3, the one in hand has three in meadows
+  expect(spotsFor(game, upcoming(game)).find(({ q, r }) => q === -1 && r === 0)?.turns).toEqual([0, 2, 4]);
+});
+
+test('a skipped tile is gone and the next one is in hand', () => {
+  const game = newGame(3), next = upcoming(game, 1);
+  expect(apply(game, { type: 'skip', player: 1 })).toBe(true);
+  expect(upcoming(game)).toEqual(next);
+  expect(game.island.size).toBe(1);
 });
 
 test('a tile remembers the step it was placed at', () => {
@@ -97,19 +115,13 @@ function holes(island: Map<string, Place>): number {
 test('a tile must not close a ring around an empty place', () => {
   const game = newGame(3), lake = tileOf(Array(6).fill('water')), put = (place: Place) => game.island.set(keyOf(place), { ...game.island.get('0,0')!, ...place, tile: lake });
   const middle = { q: 1, r: 0 }, ring = SIDES.map(side => neighbour(middle, side)); // the first tile is ring[3]
-  for (const i of [4, 5, 0, 1]) put(ring[i]);
+  for (const i of [3, 4, 5, 0, 1]) put(ring[i]);
   expect(fits(game, lake, ring[2])).toBe(false);
   expect(spotsFor(game, lake).some(spot => keyOf(spot) === keyOf(ring[2]))).toBe(false);
   expect(fits(game, lake, middle)).toBe(true);
   put(middle); // filled from the inside first
   expect(closesHole(game, ring[2])).toBe(false);
   expect(fits(game, lake, ring[2])).toBe(true);
-});
-
-test('a lake fits into any gap, so every gap can be filled some day', () => {
-  const lake = tileOf(Array(6).fill('water'));
-  for (let n = 0; n < 500; n++) for (const side of tileFromStack(4, n).sides) expect(sidesFit(lake.sides[0], side)).toBe(true);
-  expect(Array.from({ length: 500 }, (_, n) => tileFromStack(4, n)).some(({ sides }) => sides.every(side => side.relief === 'water'))).toBe(true);
 });
 
 test('rivers: no lake on the same tile, one end only in the mountains, three meet at equal angles', () => {
@@ -126,24 +138,23 @@ test('rivers: no lake on the same tile, one end only in the mountains, three mee
   expect(many.every(n => n > 40)).toBe(true);
 });
 
-test('random games never get stuck and never break the rules', () => {
+test('random games go on with a few skips and never break the rules', () => {
   let skipped = 0;
   for (let seed = 0; seed < 20; seed++) {
     const game = newGame(seed), r = rng(seed);
     for (let n = 0; n < 150; n++) {
-      const spots = spotsFor(game, upcoming(game));
-      expect(spots.length).toBeGreaterThan(0);
+      let spots = spotsFor(game, upcoming(game));
+      for (; !spots.length; spots = spotsFor(game, upcoming(game))) { apply(game, { type: 'skip', player: 1 }); skipped++; }
       const spot = spots[Math.floor(r() * spots.length)];
       expect(apply(game, { type: 'place', player: 1, q: spot.q, r: spot.r, turn: spot.turns[0] })).toBe(true);
     }
-    skipped += game.taken - 150;
     expect(holes(game.island)).toBe(0);
     for (const placed of game.island.values()) for (const side of SIDES) {
       const other = game.island.get(keyOf(neighbour(placed, side)));
       if (other) expect(sidesFit(placed.tile.sides[side], other.tile.sides[opposite(side)])).toBe(true);
     }
   }
-  expect(skipped).toBe(0); // the guard in apply is only for the rarest case
+  expect(skipped).toBeLessThan(20 * 150 * .1);
 });
 
 test('a heart is something else than the ground around it, and never lies in the way of a river', () => {
@@ -165,8 +176,9 @@ test('a heart stays in its place when the tile turns, and is cut and planted wit
 
 test('an island turns into text and back', () => {
   const game = newGame(11), r = rng(4);
-  for (let n = 0; n < 60; n++) {
+  while (game.island.size <= 60) {
     const spots = spotsFor(game, upcoming(game)), spot = spots[Math.floor(r() * spots.length)];
+    if (!spot) { apply(game, { type: 'skip', player: 1 }); continue; }
     apply(game, { type: 'place', player: 1, q: spot.q, r: spot.r, turn: spot.turns[Math.floor(r() * spot.turns.length)] });
     apply(game, { type: 'step' });
   }

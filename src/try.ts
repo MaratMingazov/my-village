@@ -95,6 +95,7 @@ export function createTry(game: Game, clock: Clock, changed: () => void, picture
     grow(n: number) {
       while (n-- > 0) {
         const all = spotsFor(game, upcoming(game)), spot = all[Math.floor(Math.random() ** 2 * all.length)];
+        if (!spot) { apply(game, { type: 'skip', player: 1 }); n++; continue; }
         apply(game, { type: 'place', player: 1, q: spot.q, r: spot.r, turn: spot.turns[0] });
       }
       changed();

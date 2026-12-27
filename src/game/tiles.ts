@@ -25,8 +25,11 @@ export function covered({ sides, heart }: Tile, cover: Cover): Tile {
   return { sides: sides.map(change), heart: heart && change(heart) };
 }
 
-// The whole rule about neighbours: a river must go on or run into a lake, the ground may be anything
-export const sidesFit = (a: Side, b: Side) => a.river === b.river || (a.river ? b : a).relief === 'water';
+// A river must go on or run into a lake
+export const riversFit = (a: Side, b: Side) => a.river === b.river || (a.river ? b : a).relief === 'water';
+// The whole rule about neighbours, on trial: a side is one thing, a river or a ground, and lies only next to its own kind.
+// What grows on the banks of a river does not matter, and a river may also run into a lake
+export const sidesFit = (a: Side, b: Side) => a.river || b.river ? riversFit(a, b) : groundOf(a) === groundOf(b);
 
 export const turned = ({ sides, heart }: Tile, turn: number): Tile => ({ sides: sides.map((_, i) => sides[(i - turn % 6 + 12) % 6]), heart });
 

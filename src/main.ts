@@ -43,7 +43,7 @@ function put({ q, r }: Place) { if (apply(game, { type: 'place', player: ME, q, 
 /* ───────── The tiles of the island ───────── */
 function select(place: Place | null) {
   const placed = place && game.island.get(keyOf(place)), actions: Action[] = [];
-  const act = (type: 'cut' | 'plant') => () => { if (placed && apply(game, { type, player: ME, q: placed.q, r: placed.r })) { select(null); show(); } };
+  const act = (type: 'cut' | 'plant') => () => { if (placed && apply(game, { type, player: ME, q: placed.q, r: placed.r })) { select(null); show(); findSpots(); } }; // other ground, so other tiles fit next to it
   if (placed && has(placed.tile, 'forest')) actions.push({ name: canCut(game, placed) ? '🪓 Cut the trees' : '🌱 Still growing', does: canCut(game, placed) ? act('cut') : null });
   if (placed && canPlant(placed)) actions.push({ name: '🌳 Plant trees', does: act('plant') });
   selected = actions.length ? place : null;
@@ -52,16 +52,20 @@ function select(place: Place | null) {
 }
 
 /* ───────── Showing what has changed ───────── */
+function findSpots() {
+  spots = spotsFor(game, upcoming(game));
+  scene.showSpots(spots, facing());
+  $('#skip').classList.toggle('needed', !spots.length);
+  choose(null);
+}
 let taken = -1;
 function show(instant = false) {
   scene.sync(game, instant);
   if (selected) select(selected); // the trees may have grown up
   if (taken === game.taken) return;
   taken = game.taken;
-  spots = spotsFor(game, upcoming(game));
   scene.take(Array.from({ length: SHOWN }, (_, n) => ({ tile: upcoming(game, n), number: game.taken + n })));
-  scene.showSpots(spots, facing());
-  choose(null);
+  findSpots();
 }
 
 addEventListener('keydown', e => {
@@ -72,6 +76,7 @@ addEventListener('keydown', e => {
 });
 $('#turn').onclick = () => rotate(1);
 $('#place').onclick = () => { if (chosen) put(chosen); };
+$('#skip').onclick = () => { if (apply(game, { type: 'skip', player: ME })) show(); };
 
 /* ───────── Clock ───────── */
 let last = 0, sinceStep = 0;

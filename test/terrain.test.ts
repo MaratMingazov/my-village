@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Placed } from '../src/game/game';
 import { INNER, keyOf, neighbour, SIDES, SIZE, toWorld, type Place } from '../src/game/hex';
-import { HEARTS, sidesFit, tileOf, type Ground, type Tile } from '../src/game/tiles';
+import { HEARTS, riversFit, tileOf, type Ground, type Tile } from '../src/game/tiles';
 import { ALONE, KINDS, landAt, lookAround, type Site } from '../src/view/terrain';
 import { inStack } from '../src/view/tiles';
 
@@ -21,7 +21,7 @@ test('there is no step between two tiles', () => {
   const tiles: Tile[] = [...KINDS.flatMap(ground => [null, ...HEARTS[ground]].map(heart => whole(ground, heart))), tileOf(['mountain', 'mountain', 'water', 'water', 'forest', 'forest'])];
   tiles.push(...[[1], [3], [0, 2, 4], [1, 3, 5], [0, 3], [1, 5]].map(crossed => tileOf(Array(6).fill('mountain'), crossed)));
   const center: Place = { q: 0, r: 0 };
-  for (const a of tiles) for (const b of tiles) for (const more of [0, 1, 3]) if (sidesFit(a.sides[0], b.sides[3])) { // more: how many other neighbours there are
+  for (const a of tiles) for (const b of tiles) for (const more of [0, 1, 3]) if (riversFit(a.sides[0], b.sides[3])) { // more: how many other neighbours there are
     const places = [center, ...SIDES.slice(0, more + 1).map(side => neighbour(center, side))];
     const island = new Map(places.map((place, number): [string, Placed] => [keyOf(place), { ...place, tile: [a, b, a, b, a][number], turn: 0, number, born: 0, since: 0, player: 0 }]));
     const site = (place: Place): Site => { const { tile } = island.get(keyOf(place))!; return { ...toWorld(place), rot: 0, tile, around: lookAround({ island }, place, tile, 0) }; };

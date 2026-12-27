@@ -15,6 +15,7 @@ export interface Game {
 // Every action is a command: a second player will just send the same ones
 export type Command =
   | { type: 'step' } // time goes on
+  | { type: 'skip'; player: number } // puts the tile in hand away, for good
   | { type: 'cut' | 'plant'; player: number; q: number; r: number } // the forest of a whole tile
   | { type: 'place'; player: number; q: number; r: number; turn: number };
 
@@ -69,6 +70,7 @@ export const canPlant = ({ tile }: Placed) => has(tile, 'grass');
 // Carries out a command. Returns false and changes nothing if the rules do not allow it
 export function apply(game: Game, command: Command): boolean {
   if (command.type === 'step') { game.step++; return true; }
+  if (command.type === 'skip') { game.taken++; return true; }
   if (command.type !== 'place') {
     const placed = game.island.get(keyOf(command));
     if (!placed || !(command.type === 'cut' ? canCut(game, placed) : canPlant(placed))) return false;
@@ -80,7 +82,5 @@ export function apply(game: Game, command: Command): boolean {
   if (!fits(game, tile, { q, r })) return false;
   game.island.set(keyOf(command), { q, r, tile, turn: command.turn, number: game.taken, born: game.step, since: game.step, player });
   game.taken++;
-  // a tile that fits nowhere is left out, so the game can never get stuck
-  for (let i = 0; i < 100 && !spotsFor(game, upcoming(game)).length; i++) game.taken++;
   return true;
 }
