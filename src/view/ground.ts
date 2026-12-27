@@ -60,8 +60,8 @@ function color(shader: THREE.WebGLProgramParametersWithUniforms) {
         float rough = noise(vW * 5.), wide = noise(vW * .8 + 7.);
         Land land = landAt(vP, vW, vAx, vAz, vGrounds, vInner);
         vec4 share = kinds / max(1e-20, dot(kinds, vec4(1.))); // without the emptiness around the island
-        // a mountain is green at its foot, then bare, then white
-        vec3 stone = mix(forest * .95, rock * (.88 + .24 * wide), smoothstep(.12, .42, vHeight + rough * .16));
+        // a mountain is dark gravel at its foot, so nobody takes it for a forest or a meadow, then bare rock, then white
+        vec3 stone = mix(rock * vec3(.8, .77, .73) * (.86 + .28 * rough), rock * (.88 + .24 * wide), smoothstep(.12, .42, vHeight + rough * .16));
         stone = mix(stone, vec3(.9, .94, .98), smoothstep(1.75 - snow * 1.1, 1.85 - snow * 1.1, vHeight + rough * .3));
         vec3 c = meadow * (.93 + .14 * wide) * share.x + forest * (.86 + .2 * wide) * share.y + stone * share.z + sand * share.w;
         c *= .97 + .06 * rough;

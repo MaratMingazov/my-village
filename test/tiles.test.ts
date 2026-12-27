@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { expect, test } from 'vitest';
 import { GROWN } from '../src/game/game';
-import { covered, tileOf } from '../src/game/tiles';
+import { covered, has, tileFromStack, tileOf } from '../src/game/tiles';
+import { dress } from '../src/view/dress';
 import { createSeasons } from '../src/view/seasons';
 import { ALONE, landAt } from '../src/view/terrain';
 import { createTiles, inStack } from '../src/view/tiles';
@@ -85,4 +86,12 @@ test('a river falls over the end of the island until a tile is placed there', ()
   expect(tile.falls[0]).toBe(kept);
   expect(tiles.add(inStack(tileOf(Array(6).fill('mountain'), [2])), 8, 0, true).falls.map(fall => fall.side)).toEqual([-1, 2]); // a spring
   expect(createTiles(world, seasons, 64, 'held').add(inStack(river), 7, 0, true).falls).toEqual([]);
+});
+
+test('trees stand only where there is a forest', () => {
+  for (let number = 0; number < 300; number++) {
+    const tile = tileFromStack(6, number), trees = [...dress(tile, number)].filter(([, thing]) => thing.trunk);
+    if (!has(tile, 'forest')) expect(trees).toEqual([]);
+    expect(trees.every(([name]) => name.startsWith('forest'))).toBe(true);
+  }
 });

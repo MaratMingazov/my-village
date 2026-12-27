@@ -65,8 +65,8 @@ export function dress(tile: Tile, number: number, meadow: Grass = 'wild'): Dress
   spread('mountain', .5, (put, r, x, z) => {
     const q = r(), dx = Math.cos(from * Math.PI / 3), dz = Math.sin(from * Math.PI / 3);
     if (spring && x * dx + z * dz < .2 && Math.abs(x * dz - z * dx) < .45) return; // the water falls there
+    // only stones: where trees stand, there is a forest that can be cut
     if (q < .3) put(boulder(r), .8 + r() * .8, land => share(land, 'mountain') > .3 && land.shore > .62 && land.height < 1.1);
-    else if (q < .75) put(pine(r, .38 + r() * .24, PINE), 1, land => share(land, 'mountain') > .25 && land.shore > .7 && land.height < .62, tree(r));
   });
   if (tile.sides.some(side => side.river) || patches(tile).some(patch => patch.relief === 'water')) spread('shore', .36, (put, r) => {
     const q = r();
