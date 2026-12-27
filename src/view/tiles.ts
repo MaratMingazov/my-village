@@ -18,7 +18,7 @@ export interface Look extends Site { grass?: Grass } // grass: what grows on its
 export interface Shown extends Look { number: number; settled: number; ground: number; field: Field; falls: Falls; things: Map<string, Standing> }
 export const inStack = (tile: Tile): Site => ({ x: 0, z: 0, rot: 0, tile, around: ALONE });
 
-export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: number, where: 'laid' | 'held' | 'stacked' = 'laid') { // held: rivers do not fall over the end, stacked: also without the deep ground below
+export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: number, where: 'laid' | 'held' | 'stacked' = 'laid') { // held: rivers do not fall over the end, stacked: also without the deep ground below, and meadows are empty, so nobody takes their tufts for trees
   const thin = where === 'stacked';
   const fade = { value: 1 }, ground = createGround(parent, fade, Math.ceil(capacity / 8)), things = createThings(parent, seasons, fade, capacity), meadow = createMeadow(parent, fade), falls = createFalls(parent, fade, where === 'laid');
   let all: Shown[] = [], queue: Shown[] = [];
@@ -59,7 +59,7 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
     // site.tile: as it lies in the stack, number: its place there, age: in steps
     add(site: Look, number: number, age: number, instant: boolean): Shown {
       const grass = site.grass ?? 'wild', tile: Shown = { ...site, number, settled: instant ? SETTLE : 0, ground: ground.add(), field: meadow.add(grass, number, thin ? 0 : age), falls: [], things: new Map() };
-      for (const [name, thing] of dress(site.tile, number, grass)) stand(tile, name, thin && name === 'soil' ? slab(thing) : thing, age);
+      for (const [name, thing] of dress(site.tile, number, grass)) if (!thin || !name.startsWith('meadow')) stand(tile, name, thin && name === 'soil' ? slab(thing) : thing, age);
       all.push(tile);
       if (!instant) settling.add(tile);
       level(tile, true, instant);
