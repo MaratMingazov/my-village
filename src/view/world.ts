@@ -8,6 +8,7 @@ import { WORLD } from './instances';
 import { createQuality, SHADOW_EVERY } from './quality';
 import { createBirds, createClouds } from './scenery';
 import { createSeasons } from './seasons';
+import { createWalk } from './walk';
 
 export function createWorld() {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -20,6 +21,7 @@ export function createWorld() {
   camera.position.set(0, 1, 1).setLength(innerWidth < innerHeight ? 36 : 56);
   const controls = new OrbitControls(camera, renderer.domElement);
   Object.assign(controls, { enableDamping: true, screenSpacePanning: false, maxPolarAngle: 1.3, minDistance: 12, maxDistance: 120 });
+  const walk = createWalk(camera, controls.target);
 
   const scene = new THREE.Scene(), seasons = createSeasons(), repaints: (() => void)[] = [];
   const clouds = createClouds(scene), birds = createBirds(scene), daylight = createDaylight(scene, clouds.material, birds.material);
@@ -35,7 +37,7 @@ export function createWorld() {
   size();
 
   const point = new THREE.Vector3();
-  let frame = 0;
+  let frame = 0, last = 0;
   return {
     renderer, camera, controls, scene, seasons, canvas: renderer.domElement,
     onSeason(repaint: () => void) { repaints.push(repaint); },
@@ -55,6 +57,8 @@ export function createWorld() {
         paintMeadow(seasons);
         for (const repaint of repaints) repaint();
       }
+      walk(Math.max(0, Math.min(.05, time - last)), reach + 4);
+      last = time;
       controls.update();
       clouds.update(time, reach);
       birds.update(time);
