@@ -6,7 +6,6 @@ import { INNER, SIDES } from '../game/hex';
 import { Pool, prepare } from './instances';
 import { PAINT } from './paint';
 import { landAt, NOISE, NOISE_CODE, NONE, riverEnds, SPRING, way, type Site } from './terrain';
-import { trialWater } from './water';
 
 const OVER = { reach: 1, drop: 3.3, wide: .33 }; // over the end of the island: how far out, how deep and half how wide it falls
 const GROW = 1.1; // seconds until the water of a new waterfall has come down
@@ -37,10 +36,10 @@ const GEOMETRY = fallGeometry();
 
 // fall: reach, drop, half of the width, 1 for the end of the island, flow: how far down the water has come. +x is where the river goes
 const change = (shader: THREE.WebGLProgramParametersWithUniforms) => {
-  Object.assign(shader.uniforms, { water: PAINT.water, waterKind: trialWater, noiseTable: NOISE });
+  Object.assign(shader.uniforms, { water: PAINT.water, noiseTable: NOISE });
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>
-      attribute vec4 piece; attribute vec4 fall; attribute float flow; uniform float time; varying vec4 vAt; varying vec2 vOver; varying float vFace; varying vec3 vAcross;
+      attribute vec4 piece; attribute vec4 fall; attribute float flow; uniform float time; varying vec4 vAt; varying vec2 vOver; varying vec3 vAcross;
       ${NOISE_CODE}`)
     .replace('#include <beginnormal_vertex>', `
       vec3 spot, objectNormal = normal;
@@ -72,30 +71,20 @@ const change = (shader: THREE.WebGLProgramParametersWithUniforms) => {
       }`)
     .replace('#include <begin_vertex>', 'vec3 transformed = spot;')
     .replace('#include <project_vertex>', `#include <project_vertex>
-      vAcross = (modelViewMatrix * instanceMatrix * vec4(0., 0., 1., 0.)).xyz;
-      vFace = abs(dot(normalize(transformedNormal), normalize(mvPosition.xyz)));`);
+      vAcross = (modelViewMatrix * instanceMatrix * vec4(0., 0., 1., 0.)).xyz;`);
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>
-      uniform vec3 water; uniform int waterKind; varying vec4 vAt; varying vec2 vOver; varying float vFace; varying vec3 vAcross;
+      uniform vec3 water; varying vec4 vAt; varying vec2 vOver; varying vec3 vAcross;
       ${NOISE_CODE}
       const vec3 FOAM = vec3(.9, .97, .95);
       vec4 fallColor() {
         if (vAt.y > 5.) return vec4(mix(water * 1.3, FOAM, vOver.x > .5 ? .35 : .6), .9);
         float u = vAt.x, p = vAt.y, t = vAt.z;
         if (vAt.w > 0. || vOver.x > .5 && noise(vec2(u * 15. + vOver.y, t * 4.)) < smoothstep(.4, 1., p)) discard; // it tears apart in the air
-        float threads = noise(vec2(u * 34. + vOver.y, t * 1.6)), fine = noise(vec2(u * 70. + 7., t * 3.4)), wide = noise(vec2(u * 11. + 3., t * 1.1));
-        float side = 1. - vFace; // where the sheet bends away one looks through more water
-        float end = smoothstep(.72, 1., p) * (1. - .6 * vOver.x); // it breaks up at the end
-        vec3 light = water * vec3(1.2, 1.45, 1.5), deep = water * vec3(.4, .85, 1.05);
-        if (waterKind == 3) {
-          float white = smoothstep(.66, .7, threads + .3 * end);
-          return vec4(mix(mix(water * vec3(.7, .9, .95), light, smoothstep(.5, .54, wide)), FOAM, white), mix(.85, 1., white));
-        }
-        if (waterKind == 0) return vec4(mix(mix(water, FOAM, .3), FOAM, smoothstep(.2, .65, threads)), 1.);
-        float white = min(1., .85 * smoothstep(.58, .8, threads * .55 + fine * .45 + .1 * wide) + .7 * end * smoothstep(.3, .7, fine + .4 * end));
-        vec3 c = mix(mix(waterKind == 2 ? water : light, deep, smoothstep(.3, .75, wide)), light * 1.15, .5 * side);
-        if (waterKind != 1) white = min(1., white + .8 * smoothstep(.84, .93, noise(vec2(u * 38. + 3., t * 7.)))); // drops that catch the light
-        return vec4(mix(c, FOAM, white), min(1., mix(waterKind == 2 ? .72 : .58, .88, side * side) + white * .75));
+        float threads = noise(vec2(u * 34. + vOver.y, t * 1.6)), wide = noise(vec2(u * 11. + 3., t * 1.1));
+        float white = smoothstep(.66, .7, threads + .3 * smoothstep(.72, 1., p) * (1. - .6 * vOver.x)); // it breaks up at the end
+        vec3 c = mix(water * vec3(.7, .9, .95), water * vec3(1.2, 1.45, 1.5), smoothstep(.5, .54, wide));
+        return vec4(mix(c, FOAM, white), mix(.85, 1., white));
       }`)
     .replace('#include <color_fragment>', 'diffuseColor = fallColor();')
     // the light slides over the ripples of the sheet

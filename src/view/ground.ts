@@ -5,7 +5,7 @@ import type { Tile } from '../game/tiles';
 import { Pool, prepare } from './instances';
 import { PAINT } from './paint';
 import { kindOf, LAND, NOISE, pack, RIVER, riverEnds, type Around } from './terrain';
-import { trialWater, WATER, WATER_LIGHT, WATER_NORMAL } from './water';
+import { WATER, WATER_NORMAL } from './water';
 
 const FINE = 8; // how finely a side of the tile is divided, for the slopes
 const THICK = .5;
@@ -48,7 +48,6 @@ function shape(shader: THREE.WebGLProgramParametersWithUniforms) {
 }
 function color(shader: THREE.WebGLProgramParametersWithUniforms) {
   shape(shader);
-  shader.uniforms.waterKind = trialWater;
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>
       uniform vec3 meadow, forest, rock, water, sand; uniform float snow;
@@ -56,7 +55,6 @@ function color(shader: THREE.WebGLProgramParametersWithUniforms) {
       ${LAND}
       ${WATER}
       vec3 groundColor() {
-        float pixel = fwidth(vW.x) + fwidth(vW.y);
         float rough = noise(vW * 5.), wide = noise(vW * .8 + 7.);
         Land land = landAt(vP, vW, vAx, vAz, vGrounds, vInner);
         vec4 share = kinds / max(1e-20, dot(kinds, vec4(1.))); // without the emptiness around the island
@@ -73,13 +71,12 @@ function color(shader: THREE.WebGLProgramParametersWithUniforms) {
         if (spring) bank = mix(rock * .85, sand, smoothstep(.3, .8, at.x)); // stones around the pool
         c = mix(bank * (.95 + .1 * rough), c, smoothstep(${f(RIVER + .1)}, ${f(RIVER + .2)}, w));
         wetness = 1. - smoothstep(${f(RIVER)}, ${f(RIVER + .03)}, w);
-        if (wetness > 0.) c = mix(c, waterColor(w, rough, wide, pixel), wetness);
+        if (wetness > 0.) c = mix(c, waterColor(w, wide), wetness);
         if (spring) c = waterfall(c, at);
         return c;
       }`)
     .replace('#include <color_fragment>', 'diffuseColor.rgb = groundColor();')
-    .replace('#include <normal_fragment_maps>', WATER_NORMAL)
-    .replace('#include <opaque_fragment>', `${WATER_LIGHT}\n#include <opaque_fragment>`);
+    .replace('#include <normal_fragment_maps>', WATER_NORMAL);
 }
 
 export function createGround(parent: THREE.Object3D, fade: { value: number }, capacity: number) {

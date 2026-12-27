@@ -3,7 +3,7 @@ import { MOUSE } from 'three';
 import { GROWN, type Placed } from './game/game';
 import { keyOf, neighbour, SIDES, toWorld, type Place } from './game/hex';
 import { HEARTS, tileOf, type Ground, type Tile } from './game/tiles';
-import { createButtons, grassButtons, waterButtons } from './try';
+import { createButtons, grassButtons } from './try';
 import { START_HOUR } from './view/daylight';
 import { bloomAt, type Grass } from './view/meadow';
 import { KINDS, lookAround } from './view/terrain';
@@ -90,7 +90,6 @@ createButtons(clock, {
   'grown': () => { age = GROWN; build(); },
   '🎲 another look': () => { look++; build(); },
   ...grassButtons,
-  ...waterButtons(),
 });
 
 const box = document.querySelector('#labels')!, elements = labels.map(({ html, title }) => {
