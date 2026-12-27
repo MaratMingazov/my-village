@@ -4,7 +4,8 @@ import { SIZE } from '../game/hex';
 import type { Tile } from '../game/tiles';
 import { Pool, prepare } from './instances';
 import type { Seasons } from './seasons';
-import { kindOf, LAND, NOISE, pack, RIVER, riverEnds, SPRING, type Around } from './terrain';
+import { kindOf, LAND, NOISE, pack, RIVER, riverEnds, type Around } from './terrain';
+import { trialWater, WATER, WATER_LIGHT, WATER_NORMAL } from './water';
 
 // summer colors, the other seasons are in seasons.ts
 const COLORS = { meadow: '#8db453', forest: '#5f8f45', rock: '#a59b8d', water: '#5fb0c0', sand: '#cbb98a' };
@@ -52,12 +53,15 @@ function shape(shader: THREE.WebGLProgramParametersWithUniforms) {
 }
 function color(shader: THREE.WebGLProgramParametersWithUniforms) {
   shape(shader);
+  shader.uniforms.waterKind = trialWater;
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>
       uniform vec3 meadow, forest, rock, water, sand; uniform float snow;
       varying vec2 vP, vW; varying float vTop, vHeight; flat varying vec2 vAx, vAz; flat varying vec4 vGrounds; flat varying vec4 vInner;
       ${LAND}
+      ${WATER}
       vec3 groundColor() {
+        float pixel = fwidth(vW.x) + fwidth(vW.y);
         float rough = noise(vW * 5.), wide = noise(vW * .8 + 7.);
         Land land = landAt(vP, vW, vAx, vAz, vGrounds, vInner);
         vec4 share = kinds / max(1e-20, dot(kinds, vec4(1.))); // without the emptiness around the island
@@ -73,21 +77,14 @@ function color(shader: THREE.WebGLProgramParametersWithUniforms) {
         vec2 at = spring ? onRiver(vP, vInner) : vec2(9.);
         if (spring) bank = mix(rock * .85, sand, smoothstep(.3, .8, at.x)); // stones around the pool
         c = mix(bank * (.95 + .1 * rough), c, smoothstep(${f(RIVER + .1)}, ${f(RIVER + .2)}, w));
-        // water: darker in the middle, a light rim that breathes, slow glints
-        vec3 wet = mix(water * .8, water * 1.08, smoothstep(0., ${f(RIVER)}, w));
-        wet = mix(wet, vec3(.9, .97, .95), .5 * smoothstep(.055, .02, abs(w - ${f(RIVER - .03)} + .02 * sin(time * .9 + wide * 20.))));
-        wet += .16 * smoothstep(.7, .85, noise(vW * vec2(2.2, 5.) + vec2(time * .16, time * .1))) * smoothstep(.35, .2, w);
-        c = mix(wet, c, smoothstep(${f(RIVER)}, ${f(RIVER + .03)}, w));
-        if (spring) { // the water falls down the cliff and foams below
-          float streaks = noise(vec2(at.y * 24., vHeight * 2.5 + at.x * 1.5 + time * 2.6)), wide = ${f(SPRING.fall)} + .05 * (noise(vec2(vHeight * 3. + at.x * 3., 4.)) - .5);
-          float fall = smoothstep(wide, wide - .03, abs(at.y)) * smoothstep(-1., -.94, at.x) * smoothstep(-.34, -.4, at.x);
-          float foam = smoothstep(.34, .1, length((at - vec2(-.36, 0.)) * vec2(1., .8)) + .16 * noise(vP * 9. + time * .9)) * step(-.42, at.x);
-          c = mix(c, mix(mix(water, vec3(.93, .98, 1.), .3), vec3(.93, .98, 1.), smoothstep(.2, .65, streaks)), fall);
-          c = mix(c, vec3(.93, .98, 1.), foam * .8);
-        }
+        wetness = 1. - smoothstep(${f(RIVER)}, ${f(RIVER + .03)}, w);
+        if (wetness > 0.) c = mix(c, waterColor(w, rough, wide, pixel), wetness);
+        if (spring) c = waterfall(c, at);
         return c;
       }`)
-    .replace('#include <color_fragment>', 'diffuseColor.rgb = groundColor();');
+    .replace('#include <color_fragment>', 'diffuseColor.rgb = groundColor();')
+    .replace('#include <normal_fragment_maps>', WATER_NORMAL)
+    .replace('#include <opaque_fragment>', `${WATER_LIGHT}\n#include <opaque_fragment>`);
 }
 
 export function createGround(parent: THREE.Object3D, fade: { value: number }, capacity: number) {

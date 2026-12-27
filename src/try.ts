@@ -2,6 +2,7 @@
 // village.skip(30) lets 30 steps pass. Buttons for the time and the seasons are only there at the address with #try.
 import { apply, spotsFor, upcoming, type Command, type Game } from './game/game';
 import { trial, type Grass } from './view/meadow';
+import { trialWater, WATERS } from './view/water';
 import { SEASON_DAYS, SEASONS } from './view/seasons';
 
 export interface Clock { days: number } // since the beginning of summer
@@ -23,6 +24,9 @@ export function grassButtons(regrow: () => void) {
   const all = (grass: Grass | null) => () => { trial.grass = grass; regrow(); };
   return { '🌾 mixed': all(null), 'no grass': all('none'), 'C grass': all('carpet'), 'F flowers': all('flowers'), 'W wheat': all('wheat'), 'golden waves': () => { trial.gold.value = 1 - trial.gold.value; } };
 }
+
+// buttons for the kinds of water that are compared
+export const waterButtons = () => Object.fromEntries(WATERS.map((name, n) => [`💧${n + 1} ${name}`, () => { trialWater.value = n; }]));
 
 // frames in a second and the size of the island, in the corner
 function createMeter(game: Game) {
@@ -54,6 +58,6 @@ export function createTry(game: Game, clock: Clock, changed: () => void, regrow:
   };
   Object.assign(window, { village });
   if (location.hash !== '#try') return;
-  createButtons(clock, { '+10 steps': () => skip(10), '+50 tiles': () => village.grow(50), ...grassButtons(regrow) });
+  createButtons(clock, { '+10 steps': () => skip(10), '+50 tiles': () => village.grow(50), ...grassButtons(regrow), ...waterButtons() });
   createMeter(game);
 }
