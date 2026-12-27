@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import type { Placed } from '../src/game/game';
 import { INNER, keyOf, neighbour, SIDES, SIZE, toWorld, type Place } from '../src/game/hex';
 import { HEARTS, riversFit, tileOf, type Ground, type Tile } from '../src/game/tiles';
-import { ALONE, KINDS, landAt, lookAround, type Site } from '../src/view/terrain';
+import { ALONE, KINDS, landAt, lookAround, RIVER, type Site } from '../src/view/terrain';
 import { inStack } from '../src/view/tiles';
 
 const whole = (ground: Ground, heart: Ground | null = null) => tileOf(Array(6).fill(ground), [], heart);
@@ -27,5 +27,16 @@ test('there is no step between two tiles', () => {
     const site = (place: Place): Site => { const { tile } = island.get(keyOf(place))!; return { ...toWorld(place), rot: 0, tile, around: lookAround({ island }, place, tile, 0) }; };
     const one = site(places[0]), other = site(places[1]);
     for (const [x, z] of along(0)) expect(Math.abs(landAt(one, x, z).height - landAt(other, x + one.x - other.x, z + one.z - other.z).height)).toBeLessThan(.05);
+  }
+});
+
+test('a lake goes to the end of a tile in the stack, on the island a thin bank holds it', () => {
+  const lake = tileOf(['water', 'water', 'water', 'meadow', 'meadow', 'meadow']);
+  for (let place = 0; place < 40; place++) {
+    const stacked: Site = { ...inStack(lake), x: place * 7 }, laid: Site = { ...stacked, around: ALONE };
+    const wet = (site: Site, out: number) => { const [x, z] = way(1); return landAt(site, x * out, z * out).shore < RIVER; }; // in the middle of the side 1
+    expect(wet(stacked, INNER)).toBe(true);
+    expect(wet(laid, INNER)).toBe(false);
+    expect(wet(laid, INNER - .25)).toBe(true);
   }
 });

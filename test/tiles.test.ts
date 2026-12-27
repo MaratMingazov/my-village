@@ -63,7 +63,7 @@ test('long grass grows on the meadow, not in the water, and goes when a forest i
   for (let i = 0; i < many; i++) expect(landAt(site, blades.getX(i), blades.getY(i)).shore).toBeGreaterThan(.45);
   tiles.cover(tile, covered(shore, 'forest'), ALONE);
   expect(tile.field.parts.every(part => !part.mesh.visible)).toBe(true);
-  tiles.cover(tile, shore, ALONE);
+  tiles.cover(tile, shore, site.around);
   expect(tile.field.parts[0].mesh.geometry.instanceCount).toBe(many);
   expect(tile.field.parts.some(part => part.mesh.visible)).toBe(false); // bare again
   for (let i = 0; i < 40; i++) tiles.step();
