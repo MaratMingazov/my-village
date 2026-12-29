@@ -1,4 +1,4 @@
-// For trying things out. In the console: village.hour = 20, village.season = 'winter', village.grow(50) places tiles by itself,
+// For trying things out. In the console: village.hour = 20, village.season = 'winter', village.day = 5.6 (since the beginning of summer: the first snow), village.grow(50) places tiles by itself,
 // village.skip(30) lets 30 steps pass, village.save() gives the island as text and village.load(text) shows it again. Buttons for the time and the seasons are only there at the address with #try.
 import { apply, type Command, type Game } from './game/game';
 import { spotsFor } from './game/placing';
@@ -84,6 +84,7 @@ export function createTry(game: Game, clock: Clock, changed: () => void, picture
       Object.assign(game, load(text));
       changed();
     },
+    set day(d: number) { clock.days = d; },
     set hour(h: number) { setHour(clock, h); },
     set season(name: string) { setSeason(clock, SEASONS.indexOf(name)); },
     grow(n: number) {

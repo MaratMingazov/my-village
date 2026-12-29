@@ -7,7 +7,8 @@ import { paintGround } from './paint';
 import { WORLD } from './instances';
 import { createQuality, SHADOW_EVERY } from './quality';
 import { createBirds, createClouds } from './scenery';
-import { createSeasons } from './seasons';
+import { createSeasons, snowfall } from './seasons';
+import { createSnowfall } from './snowfall';
 import { createWalk } from './walk';
 import { updateWaves } from './waves';
 
@@ -26,6 +27,7 @@ export function createWorld() {
 
   const scene = new THREE.Scene(), seasons = createSeasons(), repaints: (() => void)[] = [];
   const clouds = createClouds(scene), birds = createBirds(scene), daylight = createDaylight(scene, clouds.material, birds.material);
+  const snow = createSnowfall(scene);
   const quality = createQuality(() => size());
   function size() {
     renderer.setPixelRatio(quality.ratio);
@@ -38,6 +40,7 @@ export function createWorld() {
   size();
 
   const point = new THREE.Vector3();
+  const GLOOM = .6; // how much the snow clouds hide the sun
   let frame = 0, last = 0;
   return {
     renderer, camera, controls, scene, seasons, canvas: renderer.domElement,
@@ -65,8 +68,9 @@ export function createWorld() {
       controls.update();
       clouds.update(time, reach);
       birds.update(time);
-      const night = daylight.update(days % 1 * 24, time, 0, controls.target);
+      const falling = snowfall(days), night = daylight.update(days % 1 * 24, time, falling * GLOOM, controls.target);
       WORLD.dark.value = night;
+      snow.update(falling, controls.target, camera.position.distanceTo(controls.target), renderer.domElement.height / 2);
       renderer.shadowMap.needsUpdate = frame++ % SHADOW_EVERY === 0;
       // Three.js sends instances to the GPU once per frame number, and drawing shadows already takes the next number.
       // Without this, frames without shadows would show old data

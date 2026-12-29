@@ -8,6 +8,14 @@ const CHANGE = .5; // days that one season takes to turn into the next one, in t
 const STEPS = 40; // the change goes in so many steps, because each of them recolors everything
 export const SEASONS = ['summer', 'autumn', 'winter', 'spring'];
 
+// When it snows, in days since the beginning of summer: from, to, how long it takes to begin and to end, how much. The first snow begins in the afternoon before
+// the ground turns white and lasts through the night, later there are only short ones
+const SNOWS = [[5.58, 6.36, .12, 1], [7.42, 7.68, .05, .7], [8.36, 8.56, .05, .5]];
+export function snowfall(days: number) {
+  const day = days % (SEASON_DAYS * SEASONS.length);
+  return SNOWS.reduce((most, [from, to, change, much]) => Math.max(most, much * THREE.MathUtils.smoothstep(Math.min(day - from, to - day), 0, change)), 0);
+}
+
 type Colors = Record<string, string[]>;
 // summer: [autumn, winter, spring]
 const TILES: Colors = {
