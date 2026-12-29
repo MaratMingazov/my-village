@@ -14,9 +14,9 @@ function read(text: string | undefined): Tile {
   return tileOf(grounds.slice(0, 6), letters.flatMap((letter, i) => letter < 'a' ? [i] : []), grounds[6] ?? null);
 }
 
-// seed, step, taken and the next tiles, then for every tile of the island: place, turn, number, born, since, player and what it is
+// seed, step, taken and the next tiles, then for every tile of the island: place, turn, number, born, since, player, what it is and the building on it
 export function save({ seed, step, taken, next, island }: Game): string {
-  return [`island ${seed} ${step} ${taken} ${next.map(write).join(',')}`, ...[...island.values()].map(({ q, r, turn, number, born, since, player, tile }) => [q, r, turn, number, born, since, player, write(tile)].join(','))].join(' ');
+  return [`island ${seed} ${step} ${taken} ${next.map(write).join(',')}`, ...[...island.values()].map(({ q, r, turn, number, born, since, player, tile, building }) => [q, r, turn, number, born, since, player, write(tile), ...building ? [`${building.kind}/${building.since}`] : []].join(','))].join(' ');
 }
 
 export function load(text: string): Game {
@@ -28,6 +28,8 @@ export function load(text: string): Game {
   for (const line of tiles) {
     const parts = line.split(','), [q, r, turn, number, born, since, player] = parts.slice(0, 7).map(Number);
     game.island.set(keyOf({ q, r }), { q, r, turn, number, born, since, player, tile: read(parts[7]) });
+    const [kind, begun] = parts[8]?.split('/') ?? [];
+    if (kind === 'hut') game.island.get(keyOf({ q, r }))!.building = { kind, since: Number(begun) };
   }
   return Object.assign(game, { step: Number(step), taken: Number(taken) });
 }

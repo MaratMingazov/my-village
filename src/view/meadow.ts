@@ -168,12 +168,13 @@ export function createMeadow(parent: THREE.Object3D, fade: Fade) {
     },
     remove,
     // grows where the meadow is now, and ends softly at the water, the trees and the rocks
-    level(field: Field, site: Site) {
+    level(field: Field, site: Site, yard = 0) { // yard: how far from the middle nothing grows, somebody has built there
       const { tile, around } = site, any = [...tile.sides, ...tile.heart ? [tile.heart] : []].some(patch => groundOf(patch) === 'meadow') || around.next.includes(kindOf({ relief: 'plain', cover: 'grass' }));
       if (!any) { for (const part of field.parts) { part.mesh.geometry.instanceCount = 0; raise(part); } return; }
       for (let j = 0; j < WIDE; j++) for (let i = 0; i < WIDE; i++) {
         const land = landAt(site, START + i * CELL, START + j * CELL);
-        fits[j * WIDE + i] = Math.min((land.share[MEADOW] - .52) * 5, (land.shore - .64) * 9);
+        const open = yard ? (Math.hypot(START + i * CELL, START + j * CELL) - yard) * 3 : 1;
+        fits[j * WIDE + i] = Math.min(open, (land.share[MEADOW] - .52) * 5, (land.shore - .64) * 9);
         heights[j * WIDE + i] = land.height;
       }
       const c = Math.cos(site.rot), s = Math.sin(site.rot);

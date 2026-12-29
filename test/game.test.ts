@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { fromWorld, keyOf, neighbour, opposite, SIDES, toWorld, type Place } from '../src/game/hex';
 import { covered, groundOf, has, patches, sidesFit, tileFromStack, tileOf, tileToFill, turned, type Ground } from '../src/game/tiles';
-import { apply, canCut, GROWN, newGame } from '../src/game/game';
+import { apply, canBuild, canCut, GROWN, newGame } from '../src/game/game';
 import { closesHole, fits, spotsFor } from '../src/game/placing';
 import { upcoming } from '../src/game/stack';
 import { rng } from '../src/game/random';
@@ -108,6 +108,27 @@ test('nothing is planted on mountains and lakes', () => {
   game.island.get('0,0')!.tile = tileOf(['mountain', 'water', 'mountain', 'water', 'mountain', 'water']);
   expect(apply(game, { type: 'plant', player: 1, q: 0, r: 0 })).toBe(false);
   expect(apply(game, { type: 'plant', player: 1, q: 9, r: 9 })).toBe(false);
+});
+
+test('a hut stands on a flat and dry tile with some meadow, one on each', () => {
+  const game = newGame(3), first = game.island.get('0,0')!, on = (...grounds: Ground[]) => canBuild({ ...first, tile: tileOf(grounds) });
+  expect(on('meadow', 'meadow', 'forest', 'forest', 'forest', 'forest')).toBe(true);
+  expect(on('forest', 'forest', 'forest', 'forest', 'forest', 'forest')).toBe(false);
+  expect(on('meadow', 'meadow', 'meadow', 'meadow', 'meadow', 'water')).toBe(false);
+  expect(on('meadow', 'meadow', 'meadow', 'meadow', 'meadow', 'mountain')).toBe(false);
+  expect(canBuild({ ...first, tile: tileOf(Array(6).fill('meadow'), [0, 3]) })).toBe(false);
+  const act = (type: 'plant' | 'takeDown') => apply(game, { type, player: 1, q: 0, r: 0 }), build = (q = 0) => apply(game, { type: 'build', kind: 'hut', player: 1, q, r: 0 });
+  apply(game, { type: 'step' });
+  expect(act('takeDown')).toBe(false);
+  expect(build(9)).toBe(false);
+  expect(build()).toBe(true);
+  expect(first.building).toEqual({ kind: 'hut', since: 1 });
+  expect(build()).toBe(false);
+  expect(act('plant')).toBe(false);
+  expect(load(save(game))).toEqual(game);
+  expect(act('takeDown')).toBe(true);
+  expect(act('plant')).toBe(true);
+  expect(load(save(game))).toEqual(game);
 });
 
 // free places that cannot be reached from the outside

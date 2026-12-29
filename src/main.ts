@@ -1,5 +1,5 @@
 // Ties everything together: the game, what the player does, the clock and the picture.
-import { apply, canCut, canPlant, newGame } from './game/game';
+import { apply, canBuild, canCut, canPlant, newGame, type Command } from './game/game';
 import { spotsFor, type Spot } from './game/placing';
 import { upcoming } from './game/stack';
 import { keyOf, type Place } from './game/hex';
@@ -46,9 +46,11 @@ function put({ q, r }: Place) { if (apply(game, { type: 'place', player: ME, q, 
 /* ───────── The tiles of the island ───────── */
 function select(place: Place | null) {
   const placed = place && game.island.get(keyOf(place)), actions: Action[] = [];
-  const act = (type: 'cut' | 'plant') => () => { if (placed && apply(game, { type, player: ME, q: placed.q, r: placed.r })) { select(null); show(); findSpots(); } }; // other ground, so other tiles fit next to it
-  if (placed && has(placed.tile, 'forest')) actions.push({ name: canCut(game, placed) ? '🪓 Cut the trees' : '🌱 Still growing', does: canCut(game, placed) ? act('cut') : null });
-  if (placed && canPlant(placed)) actions.push({ name: '🌳 Plant trees', does: act('plant') });
+  const order = (command: Command) => () => { if (apply(game, command)) { select(null); show(); findSpots(); } }; // there may be other ground now, so other tiles fit next to it
+  if (placed && has(placed.tile, 'forest')) actions.push({ name: canCut(game, placed) ? '🪓 Cut the trees' : '🌱 Still growing', does: canCut(game, placed) ? order({ type: 'cut', player: ME, q: placed.q, r: placed.r }) : null });
+  if (placed && canPlant(placed)) actions.push({ name: '🌳 Plant trees', does: order({ type: 'plant', player: ME, q: placed.q, r: placed.r }) });
+  if (placed && canBuild(placed)) actions.push({ name: '🛖 Build a hut', does: order({ type: 'build', kind: 'hut', player: ME, q: placed.q, r: placed.r }) });
+  if (placed?.building) actions.push({ name: '🧹 Take it down', does: order({ type: 'takeDown', player: ME, q: placed.q, r: placed.r }) });
   selected = actions.length ? place : null;
   scene.mark(selected);
   menu.show(actions);

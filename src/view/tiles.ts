@@ -1,11 +1,13 @@
 // Whole tiles: the land and what stands on it. The island is one such set, the tile in hand and the stack are others.
 import type * as THREE from 'three';
 import { seedOf } from '../game/random';
+import type { Building } from '../game/game';
 import type { Tile } from '../game/tiles';
 import { dress, slab, stump, type Thing } from './dress';
 import { createFalls, type Falls } from './falls';
 import { createGround } from './ground';
 import type { Fade } from './instances';
+import { HUT } from './models/hut';
 import { createMeadow, type Field, type Grass } from './meadow';
 import type { Seasons } from './seasons';
 import { ALONE, landAt, type Around, type Site } from './terrain';
@@ -15,7 +17,20 @@ const SETTLE = 1.6; // seconds until a new tile and its trees come to rest
 const REPAINT = 25; // tiles that get new colors in one frame when the season changes
 const STUMPS = 7; // steps until the stumps of a cut forest are gone
 
-export interface Look extends Site { grass?: Grass } // grass: what grows on its meadow, wild if nothing is said
+const YARD = 1; // how far around a building nothing grows
+
+export interface Look extends Site { grass?: Grass; building?: Building; stands?: number; yard?: number } // grass: what grows on its meadow, wild if nothing is said, stands: for how many steps the building has been there, yard: how far from the middle nothing grows
+const BUILDINGS = { hut: HUT };
+// everything that is on the tile with its building, by name
+function furnish(tile: Tile, number: number, grass: Grass, rot: number, building?: Building, yard = building ? YARD : 0) {
+  const things = dress(tile, number, grass);
+  for (const [name, { x, z }] of things) if (name !== 'soil' && Math.hypot(x, z) < yard) things.delete(name);
+  if (!building) return things;
+  // the door always looks to where the camera is at first
+  BUILDINGS[building.kind].forEach(({ step, parts }, i) => things.set(`${building.kind} ${i}`, { parts, x: 0, z: 0, rot: -rot, size: 1, stands: () => true, grows: step ? [[0, 0], [step, 1]] : [] }));
+  return things;
+}
+const isBuilt = (name: string) => Object.keys(BUILDINGS).some(kind => name.startsWith(kind));
 export interface Shown extends Look { number: number; settled: number; ground: number; field: Field; falls: Falls; things: Map<string, Standing> }
 export const inStack = (tile: Tile): Site => ({ x: 0, z: 0, rot: 0, tile, around: ALONE });
 
@@ -39,7 +54,7 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
   // puts everything on the ground as it lies now, and hides what would stand in the water or on the wrong ground
   function level(tile: Shown, instant: boolean, running = instant) { // running: new waterfalls have been there for a while
     ground.describe(tile.ground, tile.tile, tile.around);
-    meadow.level(tile.field, tile);
+    meadow.level(tile.field, tile, tile.yard ?? (tile.building ? YARD : 0));
     tile.falls = falls.level(tile.falls, tile, running);
     falls.move(tile.falls, tile.x, 0, tile.z, tile.rot);
     for (const [name, standing] of tile.things) {
@@ -60,7 +75,7 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
     // site.tile: as it lies in the stack, number: its place there, age: in steps
     add(site: Look, number: number, age: number, instant: boolean): Shown {
       const grass = site.grass ?? 'wild', tile: Shown = { ...site, number, settled: instant ? SETTLE : 0, ground: ground.add(), field: meadow.add(grass, number, thin ? 0 : age), falls: [], things: new Map() };
-      for (const [name, thing] of dress(site.tile, number, grass)) if (!thin || !name.startsWith('meadow')) stand(tile, name, thin && name === 'soil' ? slab(thing) : thing, age);
+      for (const [name, thing] of furnish(site.tile, number, grass, site.rot, site.building, site.yard)) if (!thin || !name.startsWith('meadow')) stand(tile, name, thin && name === 'soil' ? slab(thing) : thing, isBuilt(name) ? site.stands ?? 0 : age);
       all.push(tile);
       if (!instant) settling.add(tile);
       level(tile, true, instant);
@@ -73,8 +88,9 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
       level(tile, false);
     },
     // Another cover: what belongs to both of them stays, the rest goes and new things grow. A forest is cut and leaves stumps
-    cover(tile: Shown, next: Tile, around: Around) {
-      const grass = tile.grass ?? 'wild', now = dress(next, tile.number, grass);
+    // building: what stands there now. The grass around it only begins anew if the cover is another one
+    cover(tile: Shown, next: Tile, around: Around, building?: Building, same = false) {
+      const grass = tile.grass ?? 'wild', now = furnish(next, tile.number, grass, tile.rot, building);
       for (const [name, standing] of [...tile.things]) {
         if (now.has(name)) continue;
         tile.things.delete(name);
@@ -84,8 +100,11 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
         stand(tile, `stump ${name}`, { ...stump(thing), stands: () => true }, 0, STUMPS + Math.floor(Math.random() * 4));
       }
       for (const [name, thing] of now) if (!tile.things.has(name)) stand(tile, name, thing, 0);
-      meadow.remove(tile.field);
-      Object.assign(tile, { tile: next, around, field: meadow.add(grass, tile.number, 0) });
+      if (!same) {
+        meadow.remove(tile.field);
+        tile.field = meadow.add(grass, tile.number, 0);
+      }
+      Object.assign(tile, { tile: next, around, building });
       meadow.move(tile.field, tile.x, 0, tile.z, tile.rot);
       level(tile, false);
     },
