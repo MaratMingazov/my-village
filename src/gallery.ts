@@ -5,8 +5,14 @@ import { keyOf, neighbour, SIDES, toWorld, type Place } from './game/hex';
 import { HEARTS, tileOf, type Ground, type Tile } from './game/tiles';
 import { createButtons, grassButtons } from './try';
 import { START_HOUR } from './view/daylight';
+import { rng } from './game/random';
 import { bloomAt, type Grass } from './view/meadow';
+import { G3, leafy } from './view/models/nature';
+import { P, type Part } from './view/models/parts';
+import { PEOPLE } from './view/models/people';
+import { createPeople, STRIDE } from './view/people';
 import { KINDS, lookAround } from './view/terrain';
+import { createThings } from './view/things';
 import { createTiles, inStack } from './view/tiles';
 import { createWorld } from './view/world';
 
@@ -44,6 +50,10 @@ section('Rivers', (['meadow', 'forest', 'mountain'] as const).flatMap(ground => 
 section('Springs', (['mountain', 'forest', 'meadow'] as const).map(front => ({ name: `spring · ${front}`, tile: tileOf(['mountain', front, front, 'mountain', 'mountain', 'mountain'].map((g, i) => i === 0 ? front : g) as Ground[], [1]) })));
 section('Hearts, not in the stack', KINDS.flatMap(ground => HEARTS[ground].map(heart => ({ name: `${heart} in ${ground}`, tile: tileOf(all(ground), [], heart) }))));
 
+// everybody on a tile of their own: one stands, one works, one walks around them. The last tile has long grass, to compare the sizes
+const names = Object.keys(PEOPLE) as (keyof typeof PEOPLE)[], firstOfPeople = shown.length;
+section('People', [...names.map(name => ({ name: `${name} · ${PEOPLE[name].work}`, tile: tileOf(all('meadow')), age: 0 })), { name: 'in long grass', tile: tileOf(all('meadow')), age: 40 }]);
+
 // Seven tiles together, to see how they flow into each other. at: which ground is at a point, river: sides of some tiles that a river crosses
 function group(name: string, column: number, at: (x: number, z: number) => Ground, river: Record<string, number[]> = {}) {
   const X = (column - 1.5) * 11.5, Z = row * ROW + 2.6, center: Place = { q: 0, r: 0 };
@@ -68,8 +78,14 @@ world.onSeason(tiles.repaint);
 Object.assign(world.controls, { mouseButtons: { LEFT: MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.ROTATE }, zoomToCursor: true, minDistance: 8 });
 world.controls.target.set(0, 0, depth * .45);
 world.camera.position.set(0, depth * 1.75, depth * 1.6);
-// gallery.html#12 looks at the tile number 12 from near
+// gallery.html#12 looks at the tile number 12 from near, gallery.html#people at all the people
 function lookAtNumber() {
+  if (location.hash === '#people') {
+    const { x, z } = shown[firstOfPeople + 2];
+    world.controls.target.set(x, 0, z);
+    world.camera.position.set(x, 13, z + 18);
+    return;
+  }
   const site = shown[Number(location.hash.slice(1)) - 1];
   if (!site) return;
   world.controls.target.set(site.x, 0, site.z);
@@ -92,6 +108,44 @@ createButtons(clock, {
   ...grassButtons,
 });
 
+/* ───────── People ───────── */
+const people = createPeople(world.scene, world.seasons), things = createThings(world.scene, world.seasons, { value: 1, waves: true }, 16);
+const SPEED = .6, ROUND = 1.3; // of those who walk, and how far from the middle of the tile
+const staying: ReturnType<typeof people.add>[] = [], walkers: { someone: ReturnType<typeof people.add>; x: number; z: number; from: number }[] = [];
+function prop(parts: Part[], x: number, z: number) { // something to work on
+  const thing = things.add({ parts, x: 0, z: 0, rot: 0, size: 1, stands: () => true, grows: [] }, x, z, 0, 0, () => .5);
+  things.put(thing, 0, true, true);
+  things.draw(thing);
+}
+// what the tools hit, and where it is for somebody who looks along +z
+const WORKPLACE: Record<string, { parts: Part[]; x: number; z: number }> = {
+  chop: { parts: leafy(rng(3), .75, G3), x: .29, z: .305 },
+  hammer: { parts: [P('cyl', 0, .055, 0, .13, .11, .13, '#7c5a42'), P('box', 0, .125, 0, .3, .03, .12, '#c9a06c')], x: .11, z: .26 },
+};
+names.forEach((name, i) => {
+  const { x, z } = shown[firstOfPeople + i], person = PEOPLE[name], carries = person.work === 'carry';
+  staying.push(people.add(person, 'stand', x - .5, 0, z + .2, .2));
+  if (!carries) {
+    const turn = person.work === 'chop' ? 1.15 : .5, c = Math.cos(turn), d = Math.sin(turn), at = WORKPLACE[person.work];
+    staying.push(people.add(person, 'work', x + .3, 0, z - .1, turn));
+    if (at) prop(at.parts, x + .3 + at.x * c + at.z * d, z - .1 - at.x * d + at.z * c);
+  }
+  for (let n = 0; n < (carries ? 2 : 1); n++) walkers.push({ someone: people.add(person, n ? 'work' : 'walk', 0, 0, 0, 0), x, z, from: i * 1.7 + n * Math.PI });
+  const grass = shown[firstOfPeople + names.length];
+  staying.push(people.add(person, 'stand', grass.x - .9 + i * .6, 0, grass.z + .4, .2));
+});
+let clockOfPeople = 0;
+function movePeople(dt: number) {
+  clockOfPeople += dt;
+  for (const { someone, x, z, from } of walkers) {
+    const a = from + clockOfPeople * SPEED / ROUND;
+    Object.assign(someone, { x: x + Math.sin(a) * ROUND, z: z + Math.cos(a) * ROUND, rot: a + Math.PI / 2, t: clockOfPeople * SPEED / STRIDE });
+  }
+  for (const someone of staying) someone.t = clockOfPeople;
+  people.update();
+  things.update(dt);
+}
+
 const box = document.querySelector('#labels')!, elements = labels.map(({ html, title }) => {
   const element = Object.assign(document.createElement('div'), { innerHTML: html, className: title ? 'title' : '' });
   box.append(element);
@@ -103,6 +157,7 @@ world.onFrame(ms => {
   const time = ms / 1000, dt = Math.max(0, Math.min(.05, time - last));
   last = time;
   tiles.update(dt);
+  movePeople(dt);
   const night = world.draw(time, clock.days, depth);
   const wide = world.onScreen(GAP, 0, world.controls.target.z).x - world.onScreen(0, 0, world.controls.target.z).x; // pixels between two tiles
   box.classList.toggle('far', Math.abs(wide) < 170);
