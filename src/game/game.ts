@@ -5,7 +5,8 @@ import { draw, fillStack, upcoming } from './stack';
 import { covered, FIRST_TILE, has, patches, turned, type Cover, type Tile } from './tiles';
 
 // What people have built in the middle of a tile, one on each. since: the step it was begun
-export interface Building { kind: 'hut'; since: number }
+// camp: the first people begin with it in the middle of the island, it is always there
+export interface Building { kind: 'camp' | 'hut'; since: number }
 // tile: as it lies on the island, turn: how it was turned for that, number: its place in the stack, born: the step it was placed at,
 // since: the step its cover was planted at
 export interface Placed extends Place { building?: Building; tile: Tile; turn: number; number: number; born: number; since: number; player: number }
@@ -22,13 +23,14 @@ export type Command =
   | { type: 'step' } // time goes on
   | { type: 'skip'; player: number } // puts the tile in hand away, for good
   | { type: 'cut' | 'plant'; player: number; q: number; r: number } // the forest of a whole tile
-  | { type: 'build'; player: number; q: number; r: number; kind: Building['kind'] }
+  | { type: 'build'; player: number; q: number; r: number; kind: 'hut' }
   | { type: 'takeDown'; player: number; q: number; r: number } // a building
   | { type: 'place'; player: number; q: number; r: number; turn: number };
 
 export function newGame(seed: number): Game {
   const middle: Place = { q: 0, r: 0 }, places = [middle, ...SIDES.map(side => neighbour(middle, side))];
   const first = places.map((place, i): Placed => ({ ...place, tile: FIRST_TILE, turn: 0, number: -1 - i, born: 0, since: 0, player: 0 })); // the stack counts from 0
+  first[0].building = { kind: 'camp', since: 0 };
   const game: Game = { seed, step: 0, taken: 0, next: [], island: new Map(first.map(placed => [keyOf(placed), placed])) };
   fillStack(game);
   return game;
@@ -41,6 +43,7 @@ export const canCut = (game: Game, placed: Placed) => has(placed.tile, 'forest')
 export const canPlant = ({ tile, building }: Placed) => !building && has(tile, 'grass');
 // The middle of the tile must be flat and dry, and some of it a meadow: a forest has to be cut first
 export const canBuild = ({ tile, building }: Placed) => !building && has(tile, 'grass') && !tile.sides.some(side => side.river) && patches(tile).every(({ relief }) => relief === 'plain');
+export const canTakeDown = ({ building }: Placed) => !!building && building.kind !== 'camp';
 
 // another cover on the whole tile, it begins to grow now
 function changeCover(game: Game, placed: Placed, cover: Cover) {
@@ -78,7 +81,7 @@ export function apply(game: Game, command: Command): boolean {
     }
     case 'takeDown': {
       const placed = game.island.get(keyOf(command));
-      if (!placed?.building) return false;
+      if (!placed || !canTakeDown(placed)) return false;
       delete placed.building;
       return true;
     }

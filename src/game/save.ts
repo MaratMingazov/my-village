@@ -29,7 +29,7 @@ export function load(text: string): Game {
     const parts = line.split(','), [q, r, turn, number, born, since, player] = parts.slice(0, 7).map(Number);
     game.island.set(keyOf({ q, r }), { q, r, turn, number, born, since, player, tile: read(parts[7]) });
     const [kind, begun] = parts[8]?.split('/') ?? [];
-    if (kind === 'hut') game.island.get(keyOf({ q, r }))!.building = { kind, since: Number(begun) };
+    if (kind === 'hut' || kind === 'camp') game.island.get(keyOf({ q, r }))!.building = { kind, since: Number(begun) };
   }
   return Object.assign(game, { step: Number(step), taken: Number(taken) });
 }

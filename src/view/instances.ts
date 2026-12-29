@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SIZE } from '../game/hex';
 import type { Geo, Part } from './models/parts';
+import { materialFor, paintMove, type Move } from './moves';
 import { paintSkin, type Skin } from './skins';
 import { STILL, WAVES, WAVE_CODE, WAVE_LIFT } from './waves';
 
@@ -14,6 +15,9 @@ const GEO: Record<Geo, THREE.BufferGeometry> = {
   blade: new THREE.ConeGeometry(1, 1, 4, 1, true),
   ball: new THREE.IcosahedronGeometry(1, 1),
   gore: new THREE.SphereGeometry(1, 2, 12, 0, Math.PI / 6), // a twelfth of a balloon
+  flame: new THREE.LatheGeometry([[0, 0], [.75, .06], [1, .22], [.82, .42], [.5, .63], [.22, .83], [0, 1]].map(([x, y]) => new THREE.Vector2(x, y)), 7),
+  cloth: new THREE.PlaneGeometry(1, 1, 10, 2).translate(.5, 0, 0), // hangs on its left side
+  disc: new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2),
   gem: new THREE.IcosahedronGeometry(1, 0),
   cyl: new THREE.CylinderGeometry(.85, 1, 1, 10),
   gable: new THREE.ExtrudeGeometry(triangle, { depth: 1, bevelEnabled: false }).translate(0, 0, -.5),
@@ -22,7 +26,7 @@ const GEO: Record<Geo, THREE.BufferGeometry> = {
 };
 
 // the same for everything in the world
-export const WORLD = { time: { value: 0 }, snow: { value: 0 } };
+export const WORLD = { time: { value: 0 }, snow: { value: 0 }, dark: { value: 0 } };
 
 // How a set of tiles is shown. value: below 1 it turns into a fine sieve, so nothing has to be sorted, waves: do the waves of the island lift it
 export interface Fade { value: number; waves?: boolean }
@@ -30,7 +34,7 @@ export interface Fade { value: number; waves?: boolean }
 // Makes a material see WORLD, fade and the waves
 export function prepare<M extends THREE.Material>(material: M, fade: Fade, change: (shader: THREE.WebGLProgramParametersWithUniforms) => void, key: string): M {
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { time: WORLD.time, snow: WORLD.snow, fade, waves: WAVES.waves, waving: fade.waves && !(material instanceof THREE.MeshDepthMaterial) ? WAVES.waving : STILL });
+    Object.assign(shader.uniforms, { time: WORLD.time, snow: WORLD.snow, dark: WORLD.dark, fade, waves: WAVES.waves, waving: fade.waves && !(material instanceof THREE.MeshDepthMaterial) ? WAVES.waving : STILL });
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', 'uniform float fade, time;\n#include <common>')
       .replace('#include <clipping_planes_fragment>', `if (fade < .99 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) > fade) discard;`);
     change(shader);
@@ -119,7 +123,13 @@ export function createParts(parent: THREE.Object3D, fade: Fade, capacity: number
   const plain = prepare(new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }), fade, windAndSnow, 'part');
   const glowing = prepare(new THREE.MeshBasicMaterial(), fade, windAndSnow, 'glow');
   const skins = new Map<Skin, THREE.Material>();
-  function materialOf({ glow, skin }: Part) {
+  const moves = new Map<Move, THREE.Material>();
+  function materialOf({ glow, skin, anim }: Part) {
+    if (anim && anim !== 'spin') {
+      let material = moves.get(anim);
+      if (!material) moves.set(anim, material = prepare(materialFor(anim), fade, shader => { windAndSnow(shader); paintMove(shader, anim); }, `part ${anim}`));
+      return material;
+    }
     if (glow || !skin) return glow ? glowing : plain;
     let material = skins.get(skin);
     if (!material) skins.set(skin, material = prepare(new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }), fade, shader => { windAndSnow(shader); paintSkin(shader, skin); }, `part ${skin}`));
@@ -128,9 +138,9 @@ export function createParts(parent: THREE.Object3D, fade: Fade, capacity: number
   return {
     // moving parts are written every frame, so they are kept apart from those that stand still
     poolFor(p: Part): Pool {
-      const cast = !p.noShadow && !p.glow && !p.snow && /* its shadow would stay */ p.geo !== 'soil' && p.geo !== 'rock', key = `${p.geo} ${!!p.glow} ${cast} ${!!p.anim} ${p.skin}`;
+      const cast = !p.noShadow && !p.glow && !p.snow && /* its shadow would stay */ p.geo !== 'soil' && p.geo !== 'rock', key = `${p.geo} ${!!p.glow} ${cast} ${p.anim} ${p.skin}`;
       let pool = pools.get(key);
-      if (!pool) pools.set(key, pool = new Pool(parent, GEO[p.geo], materialOf(p), { extra: 2 }, { cast, receive: !p.glow }, capacity));
+      if (!pool) pools.set(key, pool = new Pool(parent, GEO[p.geo], materialOf(p), { extra: 2 }, { cast, receive: !p.glow && !p.anim }, capacity));
       return pool;
     },
     clear() { for (const pool of pools.values()) pool.clear(); },

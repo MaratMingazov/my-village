@@ -1,5 +1,5 @@
 // Ties everything together: the game, what the player does, the clock and the picture.
-import { apply, canBuild, canCut, canPlant, newGame, type Command } from './game/game';
+import { apply, canBuild, canCut, canPlant, canTakeDown, newGame, type Command } from './game/game';
 import { spotsFor, type Spot } from './game/placing';
 import { upcoming } from './game/stack';
 import { keyOf, type Place } from './game/hex';
@@ -50,7 +50,7 @@ function select(place: Place | null) {
   if (placed && has(placed.tile, 'forest')) actions.push({ name: canCut(game, placed) ? '🪓 Cut the trees' : '🌱 Still growing', does: canCut(game, placed) ? order({ type: 'cut', player: ME, q: placed.q, r: placed.r }) : null });
   if (placed && canPlant(placed)) actions.push({ name: '🌳 Plant trees', does: order({ type: 'plant', player: ME, q: placed.q, r: placed.r }) });
   if (placed && canBuild(placed)) actions.push({ name: '🛖 Build a hut', does: order({ type: 'build', kind: 'hut', player: ME, q: placed.q, r: placed.r }) });
-  if (placed?.building) actions.push({ name: '🧹 Take it down', does: order({ type: 'takeDown', player: ME, q: placed.q, r: placed.r }) });
+  if (placed && canTakeDown(placed)) actions.push({ name: '🧹 Take it down', does: order({ type: 'takeDown', player: ME, q: placed.q, r: placed.r }) });
   selected = actions.length ? place : null;
   scene.mark(selected);
   menu.show(actions);
@@ -93,7 +93,7 @@ scene.onFrame(ms => {
   clock.days += dt / DAY_LENGTH;
   sinceStep += dt;
   if (sinceStep > STEP) { sinceStep -= STEP; apply(game, { type: 'step' }); show(); }
-  const night = scene.draw({ dt, time, days: clock.days, game, over: chosen ?? spotAt(scene.hovered()), turn });
+  const night = scene.draw({ dt, time, step: game.step + sinceStep / STEP, days: clock.days, game, over: chosen ?? spotAt(scene.hovered()), turn });
   if (selected) { const { x, y } = scene.onScreen(selected); menu.move(x, y); }
   document.body.classList.toggle('dark', night > .2);
 });

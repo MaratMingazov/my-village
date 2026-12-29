@@ -1,33 +1,14 @@
 // What may stand in the middle of the island at the beginning: the first home and the store of everything, only in the gallery. The front looks along +z.
+import { BALLOON, CAMP, rope, tent } from './camp';
 import { P, snow, type Part } from './parts';
 import { arch, barrel, BEAM, boards, bush, campfire, chimney, crate, door, flag, HONEY, lantern, logs, LOGS, move, pile, pot, QUARTER, roof, sack, slope, STONE, volume, WHITE, windowOn, yard } from './town';
 
-const CANVAS = '#f4e7cb', STRIPE = '#d9705a', ROPE = '#b59a6c';
-
-// a tent whose ridge goes along z, open at the front
-const tent = (w: number, h: number, d: number): Part[] => [
-  P('gable', 0, 0, 0, w, h, d, CANVAS), snow('gable', 0, h * .42, 0, w * .62, h * .62, d * 1.02), ...[-.36, -.12, .12, .36].map(at => P('gable', 0, 0, at * d, w * 1.015, h * 1.012, d * .11, STRIPE)),
-  P('gable', 0, 0, d / 2, w * .5, h * .8, .03, '#4a3a33'), ...[-1, 1].map(s => P('blade', s * w * .22, h * .3, d / 2 + .03, .07, h * .6, .04, CANVAS, { tilt: s * .32 })),
-  ...[-1, 1].map(s => P('cyl', 0, h * .53, s * (d / 2 + .03), .022, h * 1.1, .022, BEAM)),
-];
-const rope = (x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, thick = .009): Part => {
-  const dx = x2 - x1, dy = y2 - y1, dz = z2 - z1, flat = Math.hypot(dx, dz);
-  return P('cyl', (x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2, thick, Math.hypot(flat, dy), thick, ROPE, { r: Math.atan2(dx, dz), rx: Math.atan2(flat, dy) });
-};
-
-const camp = (): Part[] => [
-  ...move(tent(1.15, .98, 1.05), -.3, 0, -.22, .16), ...campfire(.62, .62), ...flag(.42, 0, -.62, 1.15),
-  ...boards(.86, -.12, 4, .1), ...crate(.52, 0, -.2, .22, .2), ...crate(.53, .22, -.2, .16, .5), ...barrel(-.98, .3), ...sack(-.86, 0, .56), ...sack(-1.04, 0, .52), ...move(pile(0, 0, 3, 2, .6), .62, 0, -.82, .3),
-];
+const camp = (): Part[] => CAMP.slice(1).flatMap(({ parts, x = 0, z = 0 }) => move(parts, x, 0, z));
 
 const balloon = (): Part[] => {
-  const x = -.1, z = -.3, y = 2.02, R = .74;
-  const corners = [-1, 1].flatMap(a => [-1, 1].map(b => [a, b]));
+  const x = -.1, z = -.3, corners = [-1, 1].flatMap(a => [-1, 1].map(b => [a, b]));
   return [
-    ...Array.from({ length: 12 }, (_, i) => P('gore', x, y, z, R, R * 1.12, R, i % 2 ? STRIPE : CANVAS, { r: i * Math.PI / 6 })), snow('ball', x, y + .3, z, R * .86, R * .9, R * .86),
-    P('cyl', x, y - R * 1.08, z, .2, .16, .2, STRIPE, { rx: Math.PI }), P('cyl', x, y + R * 1.12, z, .09, .05, .09, '#e9c46a'),
-    P('box', x, .21, z, .5, .4, .5, '#c0915a', { skin: 'planks' }), P('box', x, .43, z, .56, .06, .56, BEAM), P('box', x, .435, z, .44, .06, .44, '#4a3a33'), P('box', x, .03, z, .54, .06, .54, BEAM),
-    ...corners.map(([a, b]) => rope(x + a * .25, .44, z + b * .25, x + a * .14, y - R * 1.02, z + b * .14, .011)), ...corners.map(([a, b]) => rope(x + a * .5, y - .25, z + b * .45, x + a * .92, .02, z + b * .78)), ...corners.map(([a, b]) => P('cone', x + a * .92, .05, z + b * .78, .03, .1, .03, BEAM)),
+    ...move(BALLOON, x, 0, z), ...corners.map(([a, b]) => rope(x + a * .5, 1.77, z + b * .45, x + a * .92, .02, z + b * .78)), ...corners.map(([a, b]) => P('cone', x + a * .92, .05, z + b * .78, .03, .1, .03, BEAM)),
     ...[-1, 1].flatMap(a => [sack(x + a * .32, .02, z + .1), sack(x + a * .32, .02, z - .12)]).flat(), ...move(tent(.56, .52, .6), -.78, 0, .36, .35),
     ...campfire(.36, .55), ...crate(.6, 0, -.1, .22, .1), ...crate(.84, 0, -.02, .18, .5), ...crate(.62, .22, -.1, .15, .6), ...barrel(.62, -.42), ...boards(.86, .42, 3, .25),
   ];

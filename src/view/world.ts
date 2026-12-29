@@ -19,7 +19,7 @@ export function createWorld() {
   document.body.prepend(renderer.domElement);
 
   const camera = new THREE.PerspectiveCamera(28, 1, 1, 400);
-  camera.position.set(0, 1, 1).setLength(innerWidth < innerHeight ? 36 : 56);
+  camera.position.set(0, 1, 1).setLength(innerWidth < innerHeight ? 36 : 34);
   const controls = new OrbitControls(camera, renderer.domElement);
   Object.assign(controls, { enableDamping: true, screenSpacePanning: false, maxPolarAngle: 1.3, minDistance: 12, maxDistance: 120 });
   const walk = createWalk(camera, controls.target);
@@ -66,6 +66,7 @@ export function createWorld() {
       clouds.update(time, reach);
       birds.update(time);
       const night = daylight.update(days % 1 * 24, time, 0, controls.target);
+      WORLD.dark.value = night;
       renderer.shadowMap.needsUpdate = frame++ % SHADOW_EVERY === 0;
       // Three.js sends instances to the GPU once per frame number, and drawing shadows already takes the next number.
       // Without this, frames without shadows would show old data

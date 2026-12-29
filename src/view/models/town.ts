@@ -71,6 +71,8 @@ export const boards = (x: number, z: number, rows: number, r = 0): Part[] => mov
 ]).flat(), x, 0, z, r);
 export const campfire = (x: number, z: number): Part[] => [
   ...Array.from({ length: 7 }, (_, i) => P('gem', x + Math.cos(i * .9) * .16, .03, z + Math.sin(i * .9) * .16, .05, .04, .05, '#a59c90')), ...[0, 1, 2].map(i => P('box', x, .05, z, .22, .04, .04, BEAM, { r: i * 1.05 })),
-  P('cone', x, .15, z, .065, .2, .065, '#ff9d42', { glow: 1 }), P('cone', x, .12, z, .036, .13, .036, '#ffe08a', { glow: 1 }),
+  ...[[0, 0, .085, .34], [.05, .03, .055, .24], [-.055, .02, .055, .22], [.005, -.05, .055, .26]].map(([dx, dz, wide, high], i) => P('flame', x + dx, .05, z + dz, wide, high, wide, '#ffffff', { glow: 1, anim: 'flame', p: i * .27 })),
+  ...[0, .3, .55, .8].map(p => P('gem', x, .22, z, .012, .012, .012, '#ffc861', { glow: 1, anim: 'spark', p })), ...[0, .17, .33, .5, .67, .83].map(p => P('ball', x, .36, z, .085, .085, .085, '#efebe4', { anim: 'smoke', p, noShadow: 1 })),
+  P('disc', x, .03, z, 1.5, 1, 1.5, '#ff9a3c', { glow: 1, anim: 'halo' }),
 ];
-export const flag = (x: number, y: number, z: number, high: number, c = '#d9604a'): Part[] => [P('cyl', x, y + high / 2, z, .016, high, .016, BEAM), P('ball', x, y + high, z, .026, .026, .026, '#e9c46a'), P('gable', x + .015, y + high - .11, z, .16, .24, .012, c, { tilt: -QUARTER })];
+export const flag = (x: number, y: number, z: number, high: number, c = '#d9604a'): Part[] => [P('cyl', x, y + high / 2, z, .016, high, .016, BEAM), P('ball', x, y + high, z, .026, .026, .026, '#e9c46a'), P('cloth', x + .012, y + high - .13, z, .36, .2, .36, c, { anim: 'flag', noShadow: 1 })];

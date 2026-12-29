@@ -60,7 +60,7 @@ section('People', [...names.map(name => ({ name: `${name} · ${PEOPLE[name].work
 const firstOfHuts = shown.length;
 section('Huts', Object.keys(HUTS).map(name => ({ name, tile: tileOf(all('meadow')), age: 40, yard: 1 })));
 
-// what stands in the middle of the island at the beginning
+// what could stand in the middle of the island at the beginning
 const firstOfStarts = shown.length;
 section('The beginning', Object.keys(STARTS).map(name => ({ name, tile: tileOf(all('meadow')), age: 40, yard: 1.3 })));
 

@@ -1,8 +1,9 @@
 // Models are lists of parts: P(shape, position, size, color, options). Shapes live in instances.ts.
 import type { Random } from '../../game/random';
+import type { Move } from '../moves';
 import type { Skin } from '../skins';
 
-export type Geo = 'box' | 'rbox' | 'cone' | 'blade' | 'ball' | 'gore' | 'gem' | 'cyl' | 'gable' | 'soil' | 'rock';
+export type Geo = 'box' | 'rbox' | 'cone' | 'blade' | 'ball' | 'gore' | 'flame' | 'cloth' | 'disc' | 'gem' | 'cyl' | 'gable' | 'soil' | 'rock';
 interface Options {
   rx?: number; r?: number; tilt?: number; // turns around x, y and z
   sway?: number; // how much the wind bends it
@@ -11,7 +12,7 @@ interface Options {
   glow?: 1; // shines by itself
   skin?: Skin; // a pattern painted on it
   noShadow?: 1;
-  anim?: 'smoke' | 'spin'; p?: number; arm?: number; side?: number; // p: where in the movement it starts
+  anim?: Move | 'spin'; p?: number; arm?: number; side?: number; // p: where in the movement it starts, 0..1
 }
 export interface Part extends Options { geo: Geo; x: number; y: number; z: number; sx: number; sy: number; sz: number; c: string }
 

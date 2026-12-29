@@ -7,8 +7,10 @@ import { dress, slab, stump, type Thing } from './dress';
 import { createFalls, type Falls } from './falls';
 import { createGround } from './ground';
 import type { Fade } from './instances';
+import { CAMP } from './models/camp';
 import { HUT } from './models/hut';
 import { createMeadow, type Field, type Grass } from './meadow';
+import type { Part } from './models/parts';
 import type { Seasons } from './seasons';
 import { ALONE, landAt, type Around, type Site } from './terrain';
 import { createThings, type Standing } from './things';
@@ -17,17 +19,19 @@ const SETTLE = 1.6; // seconds until a new tile and its trees come to rest
 const REPAINT = 25; // tiles that get new colors in one frame when the season changes
 const STUMPS = 7; // steps until the stumps of a cut forest are gone
 
-const YARD = 1; // how far around a building nothing grows
-
 export interface Look extends Site { grass?: Grass; building?: Building; stands?: number; yard?: number } // grass: what grows on its meadow, wild if nothing is said, stands: for how many steps the building has been there, yard: how far from the middle nothing grows
-const BUILDINGS = { hut: HUT };
+// yard: how far around a building nothing grows, pieces: step: when it is there, x, z: from where it grows
+interface Plan { yard: number; pieces: { step: number; parts: Part[]; x?: number; z?: number }[] }
+const BUILDINGS: Record<Building['kind'], Plan> = { camp: { yard: 1.3, pieces: CAMP }, hut: { yard: 1, pieces: HUT } };
+const yardOf = (building?: Building) => building ? BUILDINGS[building.kind].yard : 0;
 // everything that is on the tile with its building, by name
-function furnish(tile: Tile, number: number, grass: Grass, rot: number, building?: Building, yard = building ? YARD : 0) {
+function furnish(tile: Tile, number: number, grass: Grass, rot: number, building?: Building, yard = yardOf(building)) {
   const things = dress(tile, number, grass);
   for (const [name, { x, z }] of things) if (name !== 'soil' && Math.hypot(x, z) < yard) things.delete(name);
   if (!building) return things;
   // the door always looks to where the camera is at first
-  BUILDINGS[building.kind].forEach(({ step, parts }, i) => things.set(`${building.kind} ${i}`, { parts, x: 0, z: 0, rot: -rot, size: 1, stands: () => true, grows: step ? [[0, 0], [step, 1]] : [] }));
+  const c = Math.cos(rot), s = Math.sin(rot);
+  BUILDINGS[building.kind].pieces.forEach(({ step, parts, x = 0, z = 0 }, i) => things.set(`${building.kind} ${i}`, { parts, x: x * c - z * s, z: x * s + z * c, rot: -rot, size: 1, stands: () => true, grows: step ? [[0, 0], [step, 1]] : [] }));
   return things;
 }
 const isBuilt = (name: string) => Object.keys(BUILDINGS).some(kind => name.startsWith(kind));
@@ -54,7 +58,7 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
   // puts everything on the ground as it lies now, and hides what would stand in the water or on the wrong ground
   function level(tile: Shown, instant: boolean, running = instant) { // running: new waterfalls have been there for a while
     ground.describe(tile.ground, tile.tile, tile.around);
-    meadow.level(tile.field, tile, tile.yard ?? (tile.building ? YARD : 0));
+    meadow.level(tile.field, tile, tile.yard ?? yardOf(tile.building));
     tile.falls = falls.level(tile.falls, tile, running);
     falls.move(tile.falls, tile.x, 0, tile.z, tile.rot);
     for (const [name, standing] of tile.things) {
