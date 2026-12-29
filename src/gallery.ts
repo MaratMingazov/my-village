@@ -9,6 +9,8 @@ import { rng } from './game/random';
 import { bloomAt, type Grass } from './view/meadow';
 import { G3, leafy } from './view/models/nature';
 import { P, type Part } from './view/models/parts';
+import { HUTS } from './view/models/huts';
+import { STARTS } from './view/models/starts';
 import { PEOPLE } from './view/models/people';
 import { createPeople, STRIDE } from './view/people';
 import { KINDS, lookAround } from './view/terrain';
@@ -17,7 +19,7 @@ import { createTiles, inStack } from './view/tiles';
 import { createWorld } from './view/world';
 
 const GAP = 4.5, ROW = 6.6, WIDE = 9; // between tiles, between rows, tiles in a row
-interface Shown { x: number; z: number; tile: Tile; around: ReturnType<typeof inStack>['around']; grass?: Grass; age?: number } // age: always this one
+interface Shown { x: number; z: number; tile: Tile; around: ReturnType<typeof inStack>['around']; grass?: Grass; age?: number; yard?: number } // age: always this one
 interface Label { x: number; z: number; html: string; title?: boolean }
 const shown: Shown[] = [], labels: Label[] = [];
 let row = 0, count = 0;
@@ -25,11 +27,11 @@ let row = 0, count = 0;
 function title(name: string) {
   labels.push({ x: -(WIDE - 1) / 2 * GAP - 2.8, z: row * ROW, html: name, title: true });
 }
-function section(name: string, tiles: { name: string; tile: Tile; grass?: Grass; age?: number }[]) {
+function section(name: string, tiles: { name: string; tile: Tile; grass?: Grass; age?: number; yard?: number }[]) {
   title(name);
-  tiles.forEach(({ name, tile, grass, age }, i) => {
+  tiles.forEach(({ name, tile, grass, age, yard }, i) => {
     const x = (i % WIDE - (WIDE - 1) / 2) * GAP, z = (row + Math.floor(i / WIDE)) * ROW;
-    shown.push({ ...inStack(tile), x, z, grass, age });
+    shown.push({ ...inStack(tile), x, z, grass, age, yard });
     labels.push({ x, z: z + 2.7, html: `<b>${++count}</b><span> ${name}</span>` });
   });
   row += Math.ceil(tiles.length / WIDE);
@@ -53,6 +55,14 @@ section('Hearts, not in the stack', KINDS.flatMap(ground => HEARTS[ground].map(h
 // everybody on a tile of their own: one stands, one works, one walks around them. The last tile has long grass, to compare the sizes
 const names = Object.keys(PEOPLE) as (keyof typeof PEOPLE)[], firstOfPeople = shown.length;
 section('People', [...names.map(name => ({ name: `${name} · ${PEOPLE[name].work}`, tile: tileOf(all('meadow')), age: 0 })), { name: 'in long grass', tile: tileOf(all('meadow')), age: 40 }]);
+
+// huts to choose from
+const firstOfHuts = shown.length;
+section('Huts', Object.keys(HUTS).map(name => ({ name, tile: tileOf(all('meadow')), age: 40, yard: 1 })));
+
+// what stands in the middle of the island at the beginning
+const firstOfStarts = shown.length;
+section('The beginning', Object.keys(STARTS).map(name => ({ name, tile: tileOf(all('meadow')), age: 40, yard: 1.3 })));
 
 // Seven tiles together, to see how they flow into each other. at: which ground is at a point, river: sides of some tiles that a river crosses
 function group(name: string, column: number, at: (x: number, z: number) => Ground, river: Record<string, number[]> = {}) {
@@ -78,12 +88,19 @@ world.onSeason(tiles.repaint);
 Object.assign(world.controls, { mouseButtons: { LEFT: MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.ROTATE }, zoomToCursor: true, minDistance: 8 });
 world.controls.target.set(0, 0, depth * .45);
 world.camera.position.set(0, depth * 1.75, depth * 1.6);
-// gallery.html#12 looks at the tile number 12 from near, gallery.html#people at all the people
+// gallery.html#12 looks at the tile number 12 from near, gallery.html#people at all the people, gallery.html#huts and #start at the buildings
 function lookAtNumber() {
   if (location.hash === '#people') {
     const { x, z } = shown[firstOfPeople + 2];
     world.controls.target.set(x, 0, z);
     world.camera.position.set(x, 13, z + 18);
+    return;
+  }
+  const row = { '#huts': [firstOfHuts, Object.keys(HUTS).length], '#start': [firstOfStarts, Object.keys(STARTS).length] }[location.hash];
+  if (row) {
+    const { x, z } = shown[row[0]], middle = x + (row[1] - 1) / 2 * GAP;
+    world.controls.target.set(middle, .4, z);
+    world.camera.position.set(middle, 14, z + 21);
     return;
   }
   const site = shown[Number(location.hash.slice(1)) - 1];
@@ -133,6 +150,12 @@ names.forEach((name, i) => {
   for (let n = 0; n < (carries ? 2 : 1); n++) walkers.push({ someone: people.add(person, n ? 'work' : 'walk', 0, 0, 0, 0), x, z, from: i * 1.7 + n * Math.PI });
   const grass = shown[firstOfPeople + names.length];
   staying.push(people.add(person, 'stand', grass.x - .9 + i * .6, 0, grass.z + .4, .2));
+});
+Object.values(HUTS).forEach((parts, i) => prop(parts, shown[firstOfHuts + i].x, shown[firstOfHuts + i].z));
+Object.values(STARTS).forEach((parts, i) => {
+  const { x, z } = shown[firstOfStarts + i];
+  prop(parts, x, z);
+  staying.push(people.add(PEOPLE.lumberjack, 'stand', x + .12, 0, z + 1.02, .3), people.add(PEOPLE.farmer, 'stand', x - .3, 0, z + 1.08, -.1)); // the first two
 });
 let clockOfPeople = 0;
 function movePeople(dt: number) {

@@ -1,13 +1,15 @@
 // Models are lists of parts: P(shape, position, size, color, options). Shapes live in instances.ts.
 import type { Random } from '../../game/random';
+import type { Skin } from '../skins';
 
-export type Geo = 'box' | 'rbox' | 'cone' | 'blade' | 'ball' | 'gem' | 'cyl' | 'gable' | 'soil' | 'rock';
+export type Geo = 'box' | 'rbox' | 'cone' | 'blade' | 'ball' | 'gore' | 'gem' | 'cyl' | 'gable' | 'soil' | 'rock';
 interface Options {
   rx?: number; r?: number; tilt?: number; // turns around x, y and z
   sway?: number; // how much the wind bends it
   kind?: string; // changes its color with the seasons, see seasons.ts
   snow?: 1 | -1; // 1: only there in winter, -1: never there in winter
   glow?: 1; // shines by itself
+  skin?: Skin; // a pattern painted on it
   noShadow?: 1;
   anim?: 'smoke' | 'spin'; p?: number; arm?: number; side?: number; // p: where in the movement it starts
 }

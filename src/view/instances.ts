@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SIZE } from '../game/hex';
 import type { Geo, Part } from './models/parts';
+import { paintSkin, type Skin } from './skins';
 import { STILL, WAVES, WAVE_CODE, WAVE_LIFT } from './waves';
 
 const triangle = new THREE.Shape([new THREE.Vector2(-.5, 0), new THREE.Vector2(.5, 0), new THREE.Vector2(0, 1)]);
@@ -12,6 +13,7 @@ const GEO: Record<Geo, THREE.BufferGeometry> = {
   cone: new THREE.ConeGeometry(1, 1, 8),
   blade: new THREE.ConeGeometry(1, 1, 4, 1, true),
   ball: new THREE.IcosahedronGeometry(1, 1),
+  gore: new THREE.SphereGeometry(1, 2, 12, 0, Math.PI / 6), // a twelfth of a balloon
   gem: new THREE.IcosahedronGeometry(1, 0),
   cyl: new THREE.CylinderGeometry(.85, 1, 1, 10),
   gable: new THREE.ExtrudeGeometry(triangle, { depth: 1, bevelEnabled: false }).translate(0, 0, -.5),
@@ -116,12 +118,19 @@ export function createParts(parent: THREE.Object3D, fade: Fade, capacity: number
   const pools = new Map<string, Pool>();
   const plain = prepare(new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }), fade, windAndSnow, 'part');
   const glowing = prepare(new THREE.MeshBasicMaterial(), fade, windAndSnow, 'glow');
+  const skins = new Map<Skin, THREE.Material>();
+  function materialOf({ glow, skin }: Part) {
+    if (glow || !skin) return glow ? glowing : plain;
+    let material = skins.get(skin);
+    if (!material) skins.set(skin, material = prepare(new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }), fade, shader => { windAndSnow(shader); paintSkin(shader, skin); }, `part ${skin}`));
+    return material;
+  }
   return {
     // moving parts are written every frame, so they are kept apart from those that stand still
     poolFor(p: Part): Pool {
-      const cast = !p.noShadow && !p.glow && !p.snow && /* its shadow would stay */ p.geo !== 'soil' && p.geo !== 'rock', key = `${p.geo} ${!!p.glow} ${cast} ${!!p.anim}`;
+      const cast = !p.noShadow && !p.glow && !p.snow && /* its shadow would stay */ p.geo !== 'soil' && p.geo !== 'rock', key = `${p.geo} ${!!p.glow} ${cast} ${!!p.anim} ${p.skin}`;
       let pool = pools.get(key);
-      if (!pool) pools.set(key, pool = new Pool(parent, GEO[p.geo], p.glow ? glowing : plain, { extra: 2 }, { cast, receive: !p.glow }, capacity));
+      if (!pool) pools.set(key, pool = new Pool(parent, GEO[p.geo], materialOf(p), { extra: 2 }, { cast, receive: !p.glow }, capacity));
       return pool;
     },
     clear() { for (const pool of pools.values()) pool.clear(); },
