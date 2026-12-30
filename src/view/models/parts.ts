@@ -1,9 +1,10 @@
 // Models are lists of parts: P(shape, position, size, color, options). Shapes live in instances.ts.
 import type { Random } from '../../game/random';
+import type { SOFT } from '../soft';
 import type { Move } from '../moves';
 import type { Skin } from '../skins';
 
-export type Geo = 'box' | 'rbox' | 'cone' | 'blade' | 'ball' | 'gore' | 'flame' | 'cloth' | 'disc' | 'gem' | 'cyl' | 'gable' | 'soil' | 'rock';
+export type Geo = 'box' | 'rbox' | 'cone' | 'blade' | 'ball' | 'gore' | 'flame' | 'cloth' | 'disc' | 'square' | 'gem' | 'cyl' | 'gable' | 'soil' | 'rock' | keyof typeof SOFT;
 interface Options {
   rx?: number; r?: number; tilt?: number; // turns around x, y and z
   sway?: number; // how much the wind bends it

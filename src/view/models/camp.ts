@@ -29,11 +29,11 @@ export const BALLOON: Part[] = (() => {
 
 // The camp, piece by piece. The balloon stands in the middle from LANDS to LEAVES: until then they unload, after that there is room for the tent. All in steps
 export const LANDS = 3.4, LEAVES = 7.2, READY = 11;
-export const FIRE = { x: .5, z: .76 }, TENT = { x: -.3, z: -.22 };
+export const FIRE = { x: .5, z: .76 }, TENT = { x: -.3, z: -.22 }, PILE = { x: .62, z: -.82 }, BOARDS = { x: .86, z: -.12 };
 const H = .98, D = 1.05, TURN = .16;
 export const CAMP: { step: number; parts: Part[]; x?: number; z?: number }[] = [
   { step: 3, parts: yard(1.3) },
-  { step: 4, x: .86, z: -.12, parts: boards(0, 0, 4, .1) }, { step: 5, x: .52, z: -.2, parts: [...crate(0, 0, 0, .22, .2), ...crate(.01, .22, 0, .16, .5)] }, { step: 6, x: .62, z: -.82, parts: move(pile(0, 0, 3, 2, .6), 0, 0, 0, .3) },
+  { step: 4, ...BOARDS, parts: boards(0, 0, 4, .1) }, { step: 5, x: .52, z: -.2, parts: [...crate(0, 0, 0, .22, .2), ...crate(.01, .22, 0, .16, .5)] }, { step: 6, ...PILE, parts: move(pile(0, 0, 3, 2, .6), 0, 0, 0, .3) },
   { step: 5, x: -.98, z: .3, parts: barrel(0, 0) }, { step: 6, x: -.95, z: .54, parts: [...sack(.09, 0, .02), ...sack(-.09, 0, -.02)] },
   { step: 8, ...TENT, parts: move(poles(H, D), 0, 0, 0, TURN) }, { step: 9, ...TENT, parts: move(tent(1.15, H, D).slice(0, -2), 0, 0, 0, TURN) },
   { step: 10, x: .42, z: -.62, parts: flag(0, 0, 0, 1.15) }, { step: READY, ...FIRE, parts: campfire(0, 0) },

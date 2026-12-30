@@ -4,7 +4,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { SIZE } from '../game/hex';
 import type { Geo, Part } from './models/parts';
 import { materialFor, paintMove, type Move } from './moves';
-import { paintSkin, type Skin } from './skins';
+import { isSoft, paintSkin, type Skin } from './skins';
+import { SOFT } from './soft';
 import { STILL, WAVES, WAVE_CODE, WAVE_LIFT } from './waves';
 
 const triangle = new THREE.Shape([new THREE.Vector2(-.5, 0), new THREE.Vector2(.5, 0), new THREE.Vector2(0, 1)]);
@@ -18,6 +19,8 @@ const GEO: Record<Geo, THREE.BufferGeometry> = {
   flame: new THREE.LatheGeometry([[0, 0], [.75, .06], [1, .22], [.82, .42], [.5, .63], [.22, .83], [0, 1]].map(([x, y]) => new THREE.Vector2(x, y)), 7),
   cloth: new THREE.PlaneGeometry(1, 1, 10, 2).translate(.5, 0, 0), // hangs on its left side
   disc: new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2),
+  square: new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
+  ...SOFT,
   gem: new THREE.IcosahedronGeometry(1, 0),
   cyl: new THREE.CylinderGeometry(.85, 1, 1, 10),
   gable: new THREE.ExtrudeGeometry(triangle, { depth: 1, bevelEnabled: false }).translate(0, 0, -.5),
@@ -132,7 +135,7 @@ export function createParts(parent: THREE.Object3D, fade: Fade, capacity: number
     }
     if (glow || !skin) return glow ? glowing : plain;
     let material = skins.get(skin);
-    if (!material) skins.set(skin, material = prepare(new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }), fade, shader => { windAndSnow(shader); paintSkin(shader, skin); }, `part ${skin}`));
+    if (!material) skins.set(skin, material = prepare(new THREE.MeshStandardMaterial(isSoft(skin) ? { roughness: .9 } : { roughness: .95, flatShading: true }), fade, shader => { windAndSnow(shader); paintSkin(shader, skin); }, `part ${skin}`));
     return material;
   }
   return {

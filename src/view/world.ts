@@ -1,6 +1,7 @@
 // The world without a game: camera, light, sky, seasons. The game and the gallery put their tiles into it.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createCost } from './cost';
 import { createDaylight } from './daylight';
 import { paintMeadow } from './meadow';
 import { paintGround } from './paint';
@@ -27,6 +28,7 @@ export function createWorld() {
 
   const scene = new THREE.Scene(), seasons = createSeasons(), repaints: (() => void)[] = [];
   const clouds = createClouds(scene), birds = createBirds(scene), daylight = createDaylight(scene, clouds.material, birds.material);
+  const meter = createCost(renderer);
   const snow = createSnowfall(scene);
   const quality = createQuality(() => size());
   function size() {
@@ -45,7 +47,8 @@ export function createWorld() {
   return {
     renderer, camera, controls, scene, seasons, canvas: renderer.domElement,
     onSeason(repaint: () => void) { repaints.push(repaint); },
-    onFrame: (f: (ms: number) => void) => renderer.setAnimationLoop(f),
+    meter,
+    onFrame: (f: (ms: number) => void) => renderer.setAnimationLoop(ms => { meter.begin(); f(ms); meter.end(); }),
     // where a point of the world is on the screen, in pixels
     onScreen(x: number, y: number, z: number) {
       point.set(x, y, z).project(camera);

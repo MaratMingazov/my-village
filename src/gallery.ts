@@ -11,6 +11,7 @@ import { G3, leafy } from './view/models/nature';
 import { P, type Part } from './view/models/parts';
 import { HUTS } from './view/models/huts';
 import { STARTS } from './view/models/starts';
+import { TENTS } from './view/models/tents';
 import { PEOPLE } from './view/models/people';
 import { createPeople, STRIDE } from './view/people';
 import { KINDS, lookAround } from './view/terrain';
@@ -64,6 +65,9 @@ section('Huts', Object.keys(HUTS).map(name => ({ name, tile: tileOf(all('meadow'
 const firstOfStarts = shown.length;
 section('The beginning', Object.keys(STARTS).map(name => ({ name, tile: tileOf(all('meadow')), age: 40, yard: 1.3 })));
 
+const firstOfTents = shown.length;
+section('Tents', Object.keys(TENTS).map(name => ({ name, tile: tileOf(all('meadow')), age: 40, yard: 1.3 })));
+
 // Seven tiles together, to see how they flow into each other. at: which ground is at a point, river: sides of some tiles that a river crosses
 function group(name: string, column: number, at: (x: number, z: number) => Ground, river: Record<string, number[]> = {}) {
   const X = (column - 1.5) * 11.5, Z = row * ROW + 2.6, center: Place = { q: 0, r: 0 };
@@ -88,7 +92,7 @@ world.onSeason(tiles.repaint);
 Object.assign(world.controls, { mouseButtons: { LEFT: MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.ROTATE }, zoomToCursor: true, minDistance: 8 });
 world.controls.target.set(0, 0, depth * .45);
 world.camera.position.set(0, depth * 1.75, depth * 1.6);
-// gallery.html#12 looks at the tile number 12 from near, gallery.html#people at all the people, gallery.html#huts and #start at the buildings
+// gallery.html#12 looks at the tile number 12 from near, gallery.html#people at all the people, gallery.html#huts and #start and #tents at the buildings
 function lookAtNumber() {
   if (location.hash === '#people') {
     const { x, z } = shown[firstOfPeople + 2];
@@ -96,7 +100,7 @@ function lookAtNumber() {
     world.camera.position.set(x, 13, z + 18);
     return;
   }
-  const row = { '#huts': [firstOfHuts, Object.keys(HUTS).length], '#start': [firstOfStarts, Object.keys(STARTS).length] }[location.hash];
+  const row = { '#huts': [firstOfHuts, Object.keys(HUTS).length], '#start': [firstOfStarts, Object.keys(STARTS).length], '#tents': [firstOfTents, Object.keys(TENTS).length] }[location.hash];
   if (row) {
     const { x, z } = shown[row[0]], middle = x + (row[1] - 1) / 2 * GAP;
     world.controls.target.set(middle, .4, z);
@@ -152,10 +156,10 @@ names.forEach((name, i) => {
   staying.push(people.add(person, 'stand', grass.x - .9 + i * .6, 0, grass.z + .4, .2));
 });
 Object.values(HUTS).forEach((parts, i) => prop(parts, shown[firstOfHuts + i].x, shown[firstOfHuts + i].z));
-Object.values(STARTS).forEach((parts, i) => {
+[...Object.values(STARTS), ...Object.values(TENTS)].forEach((parts, i) => { // the tents come right after them
   const { x, z } = shown[firstOfStarts + i];
   prop(parts, x, z);
-  staying.push(people.add(PEOPLE.lumberjack, 'stand', x + .12, 0, z + 1.02, .3), people.add(PEOPLE.farmer, 'stand', x - .3, 0, z + 1.08, -.1)); // the first two
+  staying.push(...i < Object.keys(STARTS).length ? [people.add(PEOPLE.lumberjack, 'stand', x + .12, 0, z + 1.02, .3), people.add(PEOPLE.farmer, 'stand', x - .3, 0, z + 1.08, -.1)] : [people.add(PEOPLE.lumberjack, 'stand', x + .14, 0, z + .8, 1.6), people.add(PEOPLE.farmer, 'stand', x + .9, 0, z + .74, -1.5)]); // the first two
 });
 let clockOfPeople = 0;
 function movePeople(dt: number) {

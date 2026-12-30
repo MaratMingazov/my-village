@@ -1,7 +1,7 @@
 // Small things that never stand still: fire, sparks, smoke and flags. Only the graphics card moves them, the parts themselves are written once.
 import * as THREE from 'three';
 
-export type Move = 'flame' | 'spark' | 'smoke' | 'flag' | 'halo'; // halo: the light of a fire on the ground when it is dark
+export type Move = 'flame' | 'spark' | 'smoke' | 'flag' | 'halo' | 'shade'; // halo: the light of a fire on the ground when it is dark, shade: the soft shadow under something that stands there
 
 // what happens to a vertex. transformed: in the shape itself, size: of the part in the world, p: where in the movement it begins, 0..1
 const VERTEX: Record<Move, string> = {
@@ -24,10 +24,14 @@ const VERTEX: Record<Move, string> = {
     transformed.y -= x * x * (.12 + .1 * sin(time * 1.3));
     transformed.z += x * (.2 * sin(x * 7. - t * 1.6) + .16 * sin(time * .9));`,
   halo: 'vTone = position.xz;',
+  shade: 'vTone = position.xz;',
 };
 const COLOR: Partial<Record<Move, string>> = {
   flame: 'diffuseColor.rgb = mix(mix(vec3(1., .72, .2), vec3(1., .3, .035), smoothstep(.08, .55, vTone.x)), vec3(.78, .09, .02), smoothstep(.5, 1., vTone.x));',
   smoke: 'diffuseColor.a = .3 * smoothstep(0., .15, vTone.x) * (1. - vTone.x);',
+  shade: `
+    vec2 far = vTone * vTone; far *= far;
+    diffuseColor.a = .5 * (1. - smoothstep(.45, 1., sqrt(sqrt(far.x + far.y))));`,
   halo: `
     float near = max(0., 1. - length(vTone));
     diffuseColor.a = near * near * dark * (.62 + .07 * sin(time * 11.) + .05 * sin(time * 17.3 + 1.));`,
@@ -46,6 +50,7 @@ export function paintMove(shader: THREE.WebGLProgramParametersWithUniforms, move
 
 export function materialFor(move: Move): THREE.Material {
   if (move === 'halo') return new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  if (move === 'shade') return new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
   if (move === 'smoke') return new THREE.MeshStandardMaterial({ roughness: 1, transparent: true, depthWrite: false });
   if (move === 'flame' || move === 'spark') return new THREE.MeshBasicMaterial();
   return new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true, side: move === 'flag' ? THREE.DoubleSide : THREE.FrontSide });

@@ -31,6 +31,7 @@ export function createScene(onClick: (place: Place, touch: boolean) => void) {
   return {
     hovered: pointer.hovered,
     onFrame: world.onFrame,
+    meter: world.meter,
     sync(game: Game, instant = false) {
       const fresh = island.sync(game, instant);
       if (!instant && fresh.length < 5) for (const { x, z } of fresh) { petals.rise(x, z); startWave(x, z, PLACED); }
