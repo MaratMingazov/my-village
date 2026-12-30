@@ -49,10 +49,59 @@ export const FINE = {
     diffuseColor.rgb *= mix(vec3(.55, .42, .32), vec3(1.), max(smoothstep(0., .005, rim), .55 * (1. - sharp))) * mix(1., .93, cut);
     diffuseColor.rgb *= mix(vec3(.5, .45, .42), vec3(1.), smoothstep(0., .1, vHigh));
     bump = .004 * smoothstep(0., .006, rim) * sharp - .0005 * grain * near;`,
+
+  // What people wear. They move, so nothing here may depend on where in the world they are. at: a point of the model. vDim: how dark it is there, and a mark that every shape sets for itself
+  // the mark of cloth and leather: how far it is to the edge, there is a seam next to it
+  linen: `
+    vec3 at = vPlace / vSize; at.x = abs(at.x);
+    vec2 weave = vec2(at.x + at.z, at.y) * 420.;
+    diffuseColor.rgb *= .93 + .14 * cloudy(at.xy * 22. + at.z * 17.);
+    diffuseColor.rgb *= 1. - .1 * (.5 + .5 * sin(weave.x * 3.) * sin(weave.y * 3.)) * nearness(weave * 5.);
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.46, .34, .26), vDim.x);`,
+  denim: `
+    vec3 at = vPlace / vSize; at.x = abs(at.x);
+    float twill = (at.x + at.z + at.y * 1.4) * 330., thread = (at.x + at.z + at.y) * 150.;
+    diffuseColor.rgb *= .86 + .3 * cloudy(at.xy * 16. + at.z * 13.);
+    diffuseColor.rgb *= 1. + .16 * sin(twill * 3.) * nearness(vec2(twill * 5.));
+    diffuseColor.rgb *= 1. - .35 * smoothstep(.0045, .001, vDim.y);
+    float seam = smoothstep(.0016, .0008, abs(vDim.y - .0075)) * mix(.5, smoothstep(.2, .35, abs(fract(thread) - .5) * 2.), nearness(vec2(thread)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.56, .38, .2), seam * .75);
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.34, .32, .38), vDim.x);`,
+  leather: `
+    vec3 at = vPlace / vSize; at.x = abs(at.x);
+    diffuseColor.rgb *= .78 + .3 * cloudy(at.xy * 30. + at.z * 25.) + .16 * cloudy(at.xz * 130. + at.y * 90.);
+    diffuseColor.rgb *= 1. + .25 * smoothstep(.004, .001, vDim.y);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.9, 1.7, 1.5), smoothstep(.0014, .0006, abs(vDim.y - .0055)) * .4);
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.36, .26, .24), vDim.x);`,
+  // the mark: how red it is
+  flesh: `
+    vec3 at = vPlace / vSize;
+    diffuseColor.rgb *= mix(vec3(1.04, 1.03, 1.), vec3(1.05, .8, .7), clamp(vDim.y, 0., 1.)) * (.96 + .08 * cloudy(vec2(abs(at.x), at.y) * 60. + at.z * 40.));
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.7, .4, .3), vDim.x * .85);`,
+  // the mark: 1 it grows down, 0 it grows to the sides
+  hair: `
+    vec3 at = vPlace / vSize; at.x = abs(at.x);
+    vec2 lock = vDim.y > .5 ? vec2((at.x + at.z) * 130. + 3. * cloudy(at.xy * 30.), at.y * 14.) : vec2((at.y + at.x * .35) * 260., at.x * 24.);
+    float strand = cloudy(lock) * .6 + cloudy(lock * vec2(2.7, 1.) + 9.) * .4;
+    diffuseColor.rgb *= .6 + .95 * strand;
+    diffuseColor.rgb *= mix(1., .4, vDim.x);
+    bump = .003 * strand * nearness(lock);`,
+  // plaited in rings. The mark: 0 the brim, 1 the crown
+  straw: `
+    vec3 at = vPlace / vSize;
+    float turn = atan(at.z, at.x) / 6.28319 + .5, far = length(at.xz), row = (vDim.y > .5 && far > .055 ? at.y : far) / .0085, line = floor(row), along1 = turn * 90. + mod(line, 2.) * .5;
+    float near = nearness(vec2(row, along1)), knot = sin(fract(row) * 3.14159) * (.55 + .45 * abs(sin((along1 + fract(row) * .6) * 3.14159)));
+    diffuseColor.rgb *= mix(.92, .62 + .5 * knot, near) * (.88 + .24 * around(vec2(turn * 40., line), 40.));
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.5, .32, .2), vDim.x);
+    bump = .0028 * knot * near;`,
+  brass: 'diffuseColor.rgb *= (.8 + .45 * smoothstep(-.4, .9, vFace.y + vFace.z * .6)) * mix(vec3(1.), vec3(.45, .3, .2), vDim.x * .8);',
+  gloss: 'diffuseColor.rgb *= mix(vec3(1.), vec3(.6, .45, .42), smoothstep(.2, .9, vDim.x));',
 };
 
-// these two also set bump, and the light falls into their furrows
-export const hasRelief = (skin: string) => skin === 'bark' || skin === 'sawn';
+// these also set bump, and the light falls into their furrows
+export const hasRelief = (skin: string) => ['bark', 'sawn', 'hair', 'straw'].includes(skin);
+// how rough a surface is, if it is not .9
+export const SHINE: Partial<Record<string, number>> = { leather: .55, brass: .32, flesh: .62, gloss: .15 };
 export const RELIEF = `
       { // light falls into the furrows
         vec3 alongX = dFdx(-vViewPosition), alongY = dFdy(-vViewPosition), a = cross(alongY, normal), b = cross(normal, alongX);

@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { expect, test } from 'vitest';
-import { JOINTS, PEOPLE } from '../src/view/models/people';
+import { FARMER } from '../src/view/models/farmer';
+import { JOINTS, PEOPLE, type Work } from '../src/view/models/people';
 import { createPeople, HIGH, poseOf, STRIDE, type Doing } from '../src/view/people';
 import { createSeasons } from '../src/view/seasons';
 
-const DOINGS: Doing[] = ['stand', 'walk', 'work'];
+const DOINGS: Doing[] = ['stand', 'walk', 'work'], WORKS: Work[] = ['chop', 'hoe', 'hammer', 'carry'];
 
 test('people move smoothly, whatever they do', () => {
-  for (const person of Object.values(PEOPLE)) for (const doing of DOINGS) for (let t = 0, before = poseOf(person, doing, 0); t < 12; t += 1 / 120) {
+  for (const someone of Object.values(PEOPLE)) for (const person of WORKS.map(work => ({ ...someone, work }))) for (const doing of DOINGS) for (let t = 0, before = poseOf(person, doing, 0); t < 12; t += 1 / 120) {
     const now = poseOf(person, doing, t);
     for (const joint of Object.keys(JOINTS) as (keyof typeof JOINTS)[]) [0, 1, 2].forEach(i => expect(Math.abs((now.turns[joint]?.[i] ?? 0) - (before.turns[joint]?.[i] ?? 0))).toBeLessThan(.3));
     before = now;
@@ -36,4 +37,15 @@ test('a person is as high as it should be, and the load is only seen while it is
     people.update();
     expect(measure() - standing).toBe(person.limbs.load?.length ?? 0);
   }
+});
+
+test('the modelled shapes have no holes and stay light', () => {
+  let triangles = 0;
+  for (const [name, make] of Object.entries(FARMER)) {
+    const index = make().index!.array, edges = new Set<string>();
+    for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) edges.add(`${index[i + k]} ${index[i + (k + 1) % 3]}`);
+    expect([...edges].filter(edge => !edges.has(edge.split(' ').reverse().join(' '))).length, name).toBe(0); // every edge has a triangle on both sides
+    triangles += index.length / 3;
+  }
+  expect(triangles).toBeLessThan(90_000);
 });

@@ -16,7 +16,7 @@ const LANDING = .45; // how strong the wave through the island is
 
 type Way = [step: number, x: number, z: number][]; // when somebody sets off, and where to
 export const FIRST: { person: Person; seat: number; way: Way }[] = [
-  { person: PEOPLE.lumberjack, seat: .12, way: [[LANDS + .4, .45, .42], [4.4, .78, .34], [5.6, .42, .55], [LEAVES, .16, .72], [LEAVES + 1, .44, .16], [READY - .5, .1, .72]] },
+  { person: PEOPLE.farmer, seat: .12, way: [[LANDS + .4, .45, .42], [4.4, .78, .34], [5.6, .42, .55], [LEAVES, .16, .72], [LEAVES + 1, .44, .16], [READY - .5, .1, .72]] },
   { person: PEOPLE.farmer, seat: -.12, way: [[LANDS + .7, -.45, .42], [4.7, -.7, .5], [6, -.45, .6], [LEAVES, -.25, .9], [LEAVES + 1, -.66, .66], [READY - 1.5, .5, 1.12], [READY - .5, .9, .74]] },
 ];
 

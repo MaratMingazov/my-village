@@ -5,10 +5,8 @@ import { keyOf, neighbour, SIDES, toWorld, type Place } from './game/hex';
 import { HEARTS, tileOf, type Ground, type Tile } from './game/tiles';
 import { createButtons, grassButtons } from './try';
 import { START_HOUR } from './view/daylight';
-import { rng } from './game/random';
 import { bloomAt, type Grass } from './view/meadow';
-import { G3, leafy } from './view/models/nature';
-import { P, type Part } from './view/models/parts';
+import type { Part } from './view/models/parts';
 import { HUTS } from './view/models/huts';
 import { STARTS } from './view/models/starts';
 import { TENTS } from './view/models/tents';
@@ -95,7 +93,7 @@ world.camera.position.set(0, depth * 1.75, depth * 1.6);
 // gallery.html#12 looks at the tile number 12 from near, gallery.html#people at all the people, gallery.html#huts and #start and #tents at the buildings
 function lookAtNumber() {
   if (location.hash === '#people') {
-    const { x, z } = shown[firstOfPeople + 2];
+    const { x, z } = shown[firstOfPeople];
     world.controls.target.set(x, 0, z);
     world.camera.position.set(x, 13, z + 18);
     return;
@@ -138,28 +136,16 @@ function prop(parts: Part[], x: number, z: number) { // something to work on
   things.put(thing, 0, true, true);
   things.draw(thing);
 }
-// what the tools hit, and where it is for somebody who looks along +z
-const WORKPLACE: Record<string, { parts: Part[]; x: number; z: number }> = {
-  chop: { parts: leafy(rng(3), .75, G3), x: .29, z: .305 },
-  hammer: { parts: [P('cyl', 0, .055, 0, .13, .11, .13, '#7c5a42'), P('box', 0, .125, 0, .3, .03, .12, '#c9a06c')], x: .11, z: .26 },
-};
 names.forEach((name, i) => {
-  const { x, z } = shown[firstOfPeople + i], person = PEOPLE[name], carries = person.work === 'carry';
-  staying.push(people.add(person, 'stand', x - .5, 0, z + .2, .2));
-  if (!carries) {
-    const turn = person.work === 'chop' ? 1.15 : .5, c = Math.cos(turn), d = Math.sin(turn), at = WORKPLACE[person.work];
-    staying.push(people.add(person, 'work', x + .3, 0, z - .1, turn));
-    if (at) prop(at.parts, x + .3 + at.x * c + at.z * d, z - .1 - at.x * d + at.z * c);
-  }
-  for (let n = 0; n < (carries ? 2 : 1); n++) walkers.push({ someone: people.add(person, n ? 'work' : 'walk', 0, 0, 0, 0), x, z, from: i * 1.7 + n * Math.PI });
-  const grass = shown[firstOfPeople + names.length];
-  staying.push(people.add(person, 'stand', grass.x - .9 + i * .6, 0, grass.z + .4, .2));
+  const { x, z } = shown[firstOfPeople + i], person = PEOPLE[name], grass = shown[firstOfPeople + names.length];
+  staying.push(people.add(person, 'stand', x - .5, 0, z + .2, .2), people.add(person, 'work', x + .3, 0, z - .1, .5), people.add(person, 'stand', grass.x + (i - (names.length - 1) / 2) * .6, 0, grass.z + .4, .2));
+  walkers.push({ someone: people.add(person, 'walk', 0, 0, 0, 0), x, z, from: i * 1.7 });
 });
 Object.values(HUTS).forEach((parts, i) => prop(parts, shown[firstOfHuts + i].x, shown[firstOfHuts + i].z));
 [...Object.values(STARTS), ...Object.values(TENTS)].forEach((parts, i) => { // the tents come right after them
   const { x, z } = shown[firstOfStarts + i];
   prop(parts, x, z);
-  staying.push(...i < Object.keys(STARTS).length ? [people.add(PEOPLE.lumberjack, 'stand', x + .12, 0, z + 1.02, .3), people.add(PEOPLE.farmer, 'stand', x - .3, 0, z + 1.08, -.1)] : [people.add(PEOPLE.lumberjack, 'stand', x + .14, 0, z + .8, 1.6), people.add(PEOPLE.farmer, 'stand', x + .9, 0, z + .74, -1.5)]); // the first two
+  staying.push(...i < Object.keys(STARTS).length ? [people.add(PEOPLE.farmer, 'stand', x + .12, 0, z + 1.02, .3), people.add(PEOPLE.farmer, 'stand', x - .3, 0, z + 1.08, -.1)] : [people.add(PEOPLE.farmer, 'stand', x + .14, 0, z + .8, 1.6), people.add(PEOPLE.farmer, 'stand', x + .9, 0, z + .74, -1.5)]); // the first two
 });
 let clockOfPeople = 0;
 function movePeople(dt: number) {

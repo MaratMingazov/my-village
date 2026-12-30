@@ -2,14 +2,16 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SIZE } from '../game/hex';
+import { FARMER } from './models/farmer';
 import type { Geo, Part } from './models/parts';
 import { materialFor, paintMove, type Move } from './moves';
+import { SHINE } from './finish';
 import { isSoft, paintSkin, type Skin } from './skins';
 import { SOFT } from './soft';
 import { STILL, WAVES, WAVE_CODE, WAVE_LIFT } from './waves';
 
 const triangle = new THREE.Shape([new THREE.Vector2(-.5, 0), new THREE.Vector2(.5, 0), new THREE.Vector2(0, 1)]);
-const GEO: Record<Geo, THREE.BufferGeometry> = {
+const GEO: Record<Exclude<Geo, keyof typeof FARMER>, THREE.BufferGeometry> = {
   box: new THREE.BoxGeometry(1, 1, 1),
   rbox: new RoundedBoxGeometry(1, 1, 1, 2, .09),
   cone: new THREE.ConeGeometry(1, 1, 8),
@@ -27,6 +29,8 @@ const GEO: Record<Geo, THREE.BufferGeometry> = {
   soil: new THREE.CylinderGeometry(SIZE * .995, SIZE * .96, 1, 6),
   rock: new THREE.CylinderGeometry(SIZE * .94, SIZE * .5, 1, 6),
 };
+
+const shapeOf = (geo: Geo) => geo in FARMER ? FARMER[geo as keyof typeof FARMER]() : GEO[geo as keyof typeof GEO];
 
 // the same for everything in the world
 export const WORLD = { time: { value: 0 }, snow: { value: 0 }, dark: { value: 0 } };
@@ -135,7 +139,7 @@ export function createParts(parent: THREE.Object3D, fade: Fade, capacity: number
     }
     if (glow || !skin) return glow ? glowing : plain;
     let material = skins.get(skin);
-    if (!material) skins.set(skin, material = prepare(new THREE.MeshStandardMaterial(isSoft(skin) ? { roughness: .9 } : { roughness: .95, flatShading: true }), fade, shader => { windAndSnow(shader); paintSkin(shader, skin); }, `part ${skin}`));
+    if (!material) skins.set(skin, material = prepare(new THREE.MeshStandardMaterial(isSoft(skin) ? { roughness: SHINE[skin] ?? .9 } : { roughness: .95, flatShading: true }), fade, shader => { windAndSnow(shader); paintSkin(shader, skin); }, `part ${skin}`));
     return material;
   }
   return {
@@ -143,7 +147,7 @@ export function createParts(parent: THREE.Object3D, fade: Fade, capacity: number
     poolFor(p: Part): Pool {
       const cast = !p.noShadow && !p.glow && !p.snow && /* its shadow would stay */ p.geo !== 'soil' && p.geo !== 'rock', key = `${p.geo} ${!!p.glow} ${cast} ${p.anim} ${p.skin}`;
       let pool = pools.get(key);
-      if (!pool) pools.set(key, pool = new Pool(parent, GEO[p.geo], materialOf(p), { extra: 2 }, { cast, receive: !p.glow && !p.anim }, capacity));
+      if (!pool) pools.set(key, pool = new Pool(parent, shapeOf(p.geo), materialOf(p), { extra: 2 }, { cast, receive: !p.glow && !p.anim }, capacity));
       return pool;
     },
     clear() { for (const pool of pools.values()) pool.clear(); },

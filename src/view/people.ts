@@ -18,12 +18,12 @@ const ease = (q: number) => { const t = Math.min(1, Math.max(0, q)); return t * 
 const blow = (t: number, period: number) => { const q = (t / period % 1 + 1) % 1; return q < .5 ? 1 - ease(q / .5) : q < .62 ? ((q - .5) / .12) ** 2 : 1; };
 
 // t: in seconds, while walking: in strides
-export function poseOf({ work, limbs, long }: Person, doing: Doing, t: number): Pose {
+export function poseOf({ work, limbs, long, rest = .5 }: Person, doing: Doing, t: number): Pose {
   if (doing === 'walk' || work === 'carry' && doing === 'work') {
     const s = sin(t * 2 * PI), loaded = doing === 'work', shoulders = !!limbs.tool; // the tool lies on the shoulder
     return { up: .025 * abs(cos(t * 2 * PI)) - .02, turns: {
       legL: [STEP * s], legR: [-STEP * s], body: [.06, .1 * s], head: [0, -.1 * s], armL: [-.6 * s, 0, -.08],
-      armR: loaded ? [-2.7, 0, -.1] : shoulders ? [-.95 + .08 * s, 0, .12] : [.6 * s, 0, .08], tool: [.5],
+      armR: loaded ? [-2.7, 0, -.1] : shoulders ? [-.95 + .08 * s, 0, .12] : [.6 * s, 0, .08], tool: [rest],
     } };
   }
   if (doing === 'work') {
@@ -73,7 +73,7 @@ export function createPeople(parent: THREE.Object3D, seasons: Seasons) {
         const { turns, up } = poseOf(person, doing, t);
         ROOT.makeRotationY(rot).scale(O.scale.setScalar(HIGH)).setPosition(x, y + up * HIGH, z);
         for (const limb of limbs) {
-          const { on, at } = JOINTS[limb.joint], [rx, ry = 0, rz = 0] = turns[limb.joint] ?? [0];
+          const { on } = JOINTS[limb.joint], at = person.joints?.[limb.joint] ?? JOINTS[limb.joint].at, [rx, ry = 0, rz = 0] = turns[limb.joint] ?? [0];
           O.position.set(...at);
           O.rotation.set(rx, ry, rz, 'YXZ');
           O.scale.setScalar(1);
