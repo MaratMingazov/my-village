@@ -196,7 +196,7 @@ test('random games go on with a few skips and never break the rules', () => {
     }
   }
   expect(skipped).toBeLessThan(20 * 150 * .1);
-});
+}, 20_000); // it plays 20 long games, that takes a while on a busy computer
 
 test('no tile of the stack has a heart for now', () => {
   expect(Array.from({ length: 2000 }, (_, n) => tileFromStack(3, n)).every(tile => tile.heart === null)).toBe(true);

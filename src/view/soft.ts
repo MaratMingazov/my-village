@@ -1,4 +1,4 @@
-// Soft shapes for things that are seen from near: thick canvas with round edges, smooth poles. Their shadows in folds and under the cloth are part of the shape:
+// Soft shapes for things that are seen from near: thick canvas with round edges, smooth poles, logs, and the snow on them. Their shadows in folds and under the cloth are part of the shape:
 // dim: how dark a point is because little light gets there, 0..1, and how far it is from the edge of the cloth
 import * as THREE from 'three';
 
@@ -66,17 +66,29 @@ const half = (side: number, open: number, eave = LOW) => thick(14, 12, .02, (t, 
   return [side * (from + (edge * .98 - from) * a), y * .97, .05 * sin(a * 9 + side) * t * (1 - a) + .16 * open * t * (1 - a) ** 2];
 }, (t, s, below) => below ? .6 : .5 * smooth((.4 - t) / .4) + .3 * smooth((t - .9) / .1) + .16 * (.5 + .5 * sin((side > 0 ? 1 - s : s) * 9 + side + 1.4)) * t);
 
-// the snow on the upper part of a cloth
-function snowOn(cloth: (u: number, v: number) => Point): THREE.BufferGeometry {
-  const snow = thick(12, 30, .01, (u, v) => {
-    const [x, y, z] = cloth(u * (.62 + .05 * sin(v * 15) + .03 * sin(v * 37)), .015 + v * .97), up = .045 * (1 - u ** 5) * min(1, min(v, 1 - v) * 20 + .3);
-    return [x + up * .6, y + up, z];
-  }, () => 0), dim = snow.getAttribute('dim');
-  for (let i = 0; i < dim.count; i++) dim.setY(i, 1); // it has no hem
+// snow has no hem and no dark folds
+function snowShape(wide: number, long: number, depth: number, at: (u: number, v: number) => Point): THREE.BufferGeometry {
+  const snow = thick(wide, long, depth, at, () => 0), dim = snow.getAttribute('dim');
+  for (let i = 0; i < dim.count; i++) dim.setY(i, 1);
   return snow;
 }
+// on the upper part of a cloth
+const snowOn = (cloth: (u: number, v: number) => Point) => snowShape(12, 30, .01, (u, v) => {
+  const [x, y, z] = cloth(u * (.62 + .05 * sin(v * 15) + .03 * sin(v * 37)), .015 + v * .97), up = .045 * (1 - u ** 5) * min(1, min(v, 1 - v) * 20 + .3);
+  return [x + up * .6, y + up, z];
+});
+// on a log that lies with rx: a quarter, up is -z
+const logsnow = snowShape(10, 20, .04, (u, v) => {
+  const wide = .95 + .16 * sin(v * 17) + .1 * sin(v * 31 + 1), a = -PI / 2 + (u - .5) * 2 * wide, k = 1.03 + .13 * cos((u - .5) * PI) * min(1, min(v, 1 - v) * 12 + .2);
+  return [cos(a) * k, (v - .5) * .97, sin(a) * k];
+});
+// on something flat, with an uneven edge. It is 1 wide, 1 long and lies on 0
+const flatsnow = snowShape(20, 32, .008, (u, v) => {
+  const x = (u - .5) * (.95 + .05 * sin(v * 19) + .03 * sin(v * 43)), z = (v - .5) * (.96 + .025 * sin(u * 11 + 1)), in1 = sqrt(min(1, min(u, 1 - u) / .12)) * sqrt(min(1, min(v, 1 - v) / .07));
+  return [x, in1 * (.85 + .15 * sin(u * 7 + v * 9)), z];
+});
 
-// A log along y with its bark, a bit thinner at the upper end. The bark and the rings are painted, see skins.ts. dim: 0 and how far from the heart, 2 on the bark
+// A log along y with its bark, a bit thinner at the upper end. The bark and the rings are painted, see finish.ts. dim: 0 and how far from the heart, 2 on the bark
 const barkAt = (a: number, y: number) => (1 - .06 * y) * (1 + .03 * sin(a * 3 + y * 4) + .022 * sin(a * 7 - y * 6) + .014 * sin(a * 11 + y * 17) + .012 * sin(y * 13));
 const log = (() => {
   const AROUND = 28, rows: [y: number, r: number][] = [[-.5, .95], [-.49, 1], ...Array.from({ length: 9 }, (_, i): [number, number] => [-.4 + i * .1, 1]), [.49, 1], [.5, .95]];
@@ -102,25 +114,6 @@ const log = (() => {
     for (const i of [a, b]) normal.setXYZ(i, n.x, n.y, n.z);
   }
   return geometry;
-})();
-// snow on a log that lies with rx: a quarter, up is -z
-const logsnow = (() => {
-  const snow = thick(10, 20, .04, (u, v) => {
-    const wide = .95 + .16 * sin(v * 17) + .1 * sin(v * 31 + 1), a = -PI / 2 + (u - .5) * 2 * wide, k = 1.03 + .13 * cos((u - .5) * PI) * min(1, min(v, 1 - v) * 12 + .2);
-    return [cos(a) * k, (v - .5) * .97, sin(a) * k];
-  }, () => 0), dim = snow.getAttribute('dim');
-  for (let i = 0; i < dim.count; i++) dim.setY(i, 1);
-  return snow;
-})();
-
-// snow on something flat, with an uneven edge. It is 1 wide, 1 long and lies on 0
-const flatsnow = (() => {
-  const snow = thick(20, 32, .008, (u, v) => {
-    const x = (u - .5) * (.95 + .05 * sin(v * 19) + .03 * sin(v * 43)), z = (v - .5) * (.96 + .025 * sin(u * 11 + 1)), in1 = sqrt(min(1, min(u, 1 - u) / .12)) * sqrt(min(1, min(v, 1 - v) / .07));
-    return [x, in1 * (.85 + .15 * sin(u * 7 + v * 9)), z];
-  }, () => 0), dim = snow.getAttribute('dim');
-  for (let i = 0; i < dim.count; i++) dim.setY(i, 1);
-  return snow;
 })();
 
 export const SOFT = {
