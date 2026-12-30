@@ -1,4 +1,4 @@
-// The hut of a lumberjack: a log cabin with a red roof. It is built piece by piece, every piece has the step at which it is there. The door looks along +z.
+// The first hut, a log cabin with a red roof, only in the gallery. The door looks along +z.
 import { gabled } from './buildings';
 import { P, snow, type Part } from './parts';
 
@@ -15,15 +15,15 @@ function layer(i: number): Part[] {
   ];
 }
 const front = D / 2 + LOG;
-const windowIn = (x: number, z: number, side: boolean) => [P('box', x, .4, z, side ? .03 : .24, .22, side ? .24 : .03, FRAME), P('box', x, .4, z, side ? .045 : .17, .15, side ? .17 : .045, GLASS)]; // dark: nobody lives here yet
+const windowIn = (x: number, z: number, side: boolean) => [P('box', x, .4, z, side ? .03 : .24, .22, side ? .24 : .03, FRAME), P('box', x, .4, z, side ? .045 : .17, .15, side ? .17 : .045, GLASS)];
 
-export const HUT: { step: number; parts: Part[] }[] = [
-  { step: 0, parts: [P('cyl', 0, .008, 0, 1, .016, 1, '#a99c5a'), snow('cyl', 0, .012, 0, .99, .02, .99)] }, // the yard
-  { step: 0, parts: [-1, 1].flatMap(x => [-1, 1].map(z => P('gem', x * W / 2, .03, z * D / 2, .13, .09, .13, STONE))) },
-  ...Array.from({ length: LAYERS }, (_, i) => ({ step: 1 + i, parts: layer(i) })),
-  { step: 7, parts: gabled(W + .04, HIGH, D + .04, .44, '#d2a676', '#c4593f', .07) },
-  { step: 8, parts: [P('box', -.2, .28, front, .34, .56, .03, DARK), P('box', -.2, .27, front + .012, .27, .5, .03, '#8a5a3c'), P('ball', -.11, .27, front + .035, .018, .018, .018, IRON), P('box', -.2, .025, front + .1, .38, .05, .16, STONE)] },
-  { step: 8, parts: [...windowIn(.27, front, false), ...windowIn(W / 2 + LOG, 0, true), ...windowIn(-W / 2 - LOG, 0, true)] },
+export const HUT: Part[] = [
+  P('cyl', 0, .008, 0, 1, .016, 1, '#a99c5a'), snow('cyl', 0, .012, 0, .99, .02, .99), // the yard
+  ...[-1, 1].flatMap(x => [-1, 1].map(z => P('gem', x * W / 2, .03, z * D / 2, .13, .09, .13, STONE))),
+  ...Array.from({ length: LAYERS }, (_, i) => layer(i)).flat(),
+  ...gabled(W + .04, HIGH, D + .04, .44, '#d2a676', '#c4593f', .07),
+  P('box', -.2, .28, front, .34, .56, .03, DARK), P('box', -.2, .27, front + .012, .27, .5, .03, '#8a5a3c'), P('ball', -.11, .27, front + .035, .018, .018, .018, IRON), P('box', -.2, .025, front + .1, .38, .05, .16, STONE),
+  ...windowIn(.27, front, false), ...windowIn(W / 2 + LOG, 0, true), ...windowIn(-W / 2 - LOG, 0, true),
   // a block to split wood on, with an axe in it
-  { step: 9, parts: [P('cyl', .42, .08, .78, .11, .16, .11, DARK), P('cyl', .42, .163, .78, .092, .012, .092, END), P('cyl', .33, .3, .78, .014, .3, .014, '#a98461', { tilt: .6 }), P('box', .42, .19, .78, .1, .07, .025, IRON, { tilt: .6 })] },
+  P('cyl', .42, .08, .78, .11, .16, .11, DARK), P('cyl', .42, .163, .78, .092, .012, .092, END), P('cyl', .33, .3, .78, .014, .3, .014, '#a98461', { tilt: .6 }), P('box', .42, .19, .78, .1, .07, .025, IRON, { tilt: .6 }),
 ];

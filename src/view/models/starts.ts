@@ -1,5 +1,5 @@
 // What may stand in the middle of the island at the beginning: the first home and the store of everything, only in the gallery. The front looks along +z.
-import { BALLOON, CAMP, CANVAS, STRIPE, TENT } from './camp';
+import { BALLOON, CAMP, CANVAS, STRIPE, SUPPLIES, TENT } from './camp';
 import { rope } from './goods';
 import { P, snow, type Part } from './parts';
 import { loggersTent } from './tents';
@@ -12,8 +12,6 @@ const tent = (w: number, h: number, d: number): Part[] => [
   P('gable', 0, 0, d / 2, w * .5, h * .8, .03, '#4a3a33'), ...[-1, 1].map(s => P('blade', s * w * .22, h * .3, d / 2 + .03, .07, h * .6, .04, CANVAS, { tilt: s * .32 })),
   ...poles(h, d),
 ];
-
-const camp = (): Part[] => CAMP.slice(1).flatMap(({ parts, x = 0, z = 0 }) => move(parts, x, 0, z));
 
 const balloon = (): Part[] => {
   const x = -.1, z = -.3, corners = [-1, 1].flatMap(a => [-1, 1].map(b => [a, b]));
@@ -68,7 +66,6 @@ const hall = (): Part[] => {
   ];
 };
 
-export const STARTS: Record<string, Part[]> = Object.fromEntries(Object.entries({ 'tent camp': camp, 'balloon that has landed': balloon, 'log storehouse': storehouse, 'house with a shed': farm, 'little hall': hall }).map(([name, build]) => [name, [...yard(1.3), ...build()]]));
+export const STARTS: Record<string, Part[]> = { 'tent camp': CAMP, ...Object.fromEntries(Object.entries({ 'balloon that has landed': balloon, 'log storehouse': storehouse, 'house with a shed': farm, 'little hall': hall }).map(([name, build]) => [name, [...yard(1.3), ...build()]])) };
 // the camp with each of the detailed tents
-const without = CAMP.filter(({ x, z }) => x !== TENT.x || z !== TENT.z).flatMap(({ parts, x = 0, z = 0 }) => move(parts, x, 0, z));
-export const TENTS: Record<string, Part[]> = { 'sheet over strong poles': [...yard(1.3), ...camp()], 'loggers with a stove': [...without, ...move(loggersTent(), TENT.x, 0, TENT.z, .12)] };
+export const TENTS: Record<string, Part[]> = { 'sheet over strong poles': CAMP, 'loggers with a stove': [...yard(1.3), ...SUPPLIES, ...move(loggersTent(), TENT.x, 0, TENT.z, .12)] };

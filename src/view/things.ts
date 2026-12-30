@@ -48,7 +48,7 @@ export function createThings(parent: THREE.Object3D, seasons: Seasons, fade: Fad
   }
 
   return {
-    draw,
+    draw, drop, // drop: it is gone at once
     // rot: turn in the world, until: the age at which it goes, vary: small differences of the color
     add(thing: Thing, x: number, z: number, rot: number, age: number, vary: () => number, until = Infinity): Standing {
       const c = Math.cos(rot), s = Math.sin(rot);

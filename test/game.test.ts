@@ -110,19 +110,21 @@ test('nothing is planted on mountains and lakes', () => {
   expect(apply(game, { type: 'plant', player: 1, q: 9, r: 9 })).toBe(false);
 });
 
-test('a hut stands on a flat and dry tile with some meadow, one on each', () => {
-  const game = newGame(3), first = game.island.get('1,0')!, on = (...grounds: Ground[]) => canBuild({ ...first, tile: tileOf(grounds) });
+test('a hut stands next to a forest on a flat and dry tile with some meadow, one on each', () => {
+  const game = newGame(3), first = game.island.get('1,0')!, on = (...grounds: Ground[]) => canBuild(game, { ...first, tile: tileOf(grounds) });
   expect(on('meadow', 'meadow', 'forest', 'forest', 'forest', 'forest')).toBe(true);
   expect(on('forest', 'forest', 'forest', 'forest', 'forest', 'forest')).toBe(false);
   expect(on('meadow', 'meadow', 'meadow', 'meadow', 'meadow', 'water')).toBe(false);
   expect(on('meadow', 'meadow', 'meadow', 'meadow', 'meadow', 'mountain')).toBe(false);
-  expect(canBuild({ ...first, tile: tileOf(Array(6).fill('meadow'), [0, 3]) })).toBe(false);
+  expect(canBuild(game, { ...first, tile: tileOf(Array(6).fill('meadow'), [0, 3]) })).toBe(false);
   const act = (type: 'plant' | 'takeDown') => apply(game, { type, player: 1, q: 1, r: 0 }), build = (q = 1) => apply(game, { type: 'build', kind: 'hut', player: 1, q, r: 0 });
   apply(game, { type: 'step' });
   expect(act('takeDown')).toBe(false);
   expect(build(9)).toBe(false);
+  expect(build()).toBe(false); // no forest near
+  expect(apply(game, { type: 'plant', player: 1, q: 1, r: -1 })).toBe(true);
   expect(build()).toBe(true);
-  expect(first.building).toEqual({ kind: 'hut', since: 1 });
+  expect(first.building).toEqual({ kind: 'hut' });
   expect(build()).toBe(false);
   expect(act('plant')).toBe(false);
   expect(load(save(game))).toEqual(game);
@@ -132,7 +134,7 @@ test('a hut stands on a flat and dry tile with some meadow, one on each', () => 
 });
 
 test('the camp stands in the middle from the beginning and stays there', () => {
-  const game = newGame(3), first = game.island.get('0,0')!, camp = { kind: 'camp', since: 0 };
+  const game = newGame(3), first = game.island.get('0,0')!, camp = { kind: 'camp' };
   expect(first.building).toEqual(camp);
   expect([...game.island.values()].filter(({ building }) => building).length).toBe(1);
   for (const type of ['takeDown', 'plant'] as const) expect(apply(game, { type, player: 1, q: 0, r: 0 })).toBe(false);

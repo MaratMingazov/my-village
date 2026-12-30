@@ -71,22 +71,16 @@ test('long grass grows on the meadow, not in the water, and goes when a forest i
   expect(tile.field.parts[0].mesh.visible).toBe(true);
 });
 
-test('a hut rises piece by piece in a bare yard, and taken down it leaves nothing behind', () => {
+test('a hut is there at once in a bare yard, and taken down it leaves nothing behind', () => {
   const world = new THREE.Object3D(), seasons = createSeasons();
   seasons.update(1);
   const tiles = createTiles(world, seasons, 64), glade = tileOf(['meadow', 'meadow', 'meadow', 'forest', 'forest', 'forest']);
   const pass = (steps: number) => { for (let i = 0; i < steps; i++) tiles.step(); for (let i = 0; i < 200; i++) tiles.update(.05); };
   const tile = tiles.add(inStack(glade), 7, GROWN, true), names = () => [...tile.things.keys()].sort(), before = names(), { field } = tile, blades = field.parts[0].mesh.geometry, many = blades.instanceCount;
-  const pieces = () => [...tile.things].filter(([name]) => name.startsWith('hut')), risen = () => pieces().filter(([, { size }]) => size > .99).length;
   pass(1);
-  tiles.cover(tile, glade, ALONE, { kind: 'hut', since: 0 }, true);
-  pass(2);
-  const begun = risen();
-  expect(begun).toBeGreaterThan(0);
-  expect(begun).toBeLessThan(pieces().length);
-  pass(12);
-  expect(risen()).toBe(pieces().length);
-  expect([...tile.things].filter(([name, { thing, size }]) => size > 0 && name !== 'soil' && !name.startsWith('hut') && Math.hypot(thing.x, thing.z) < 1)).toEqual([]);
+  tiles.cover(tile, glade, ALONE, { kind: 'hut' }, true);
+  expect(tile.things.get('hut')!.size).toBe(1);
+  expect([...tile.things].filter(([name, { thing, size }]) => size > 0 && name !== 'soil' && name !== 'hut' && Math.hypot(thing.x, thing.z) < 1)).toEqual([]);
   expect(tile.field).toBe(field); // the grass around it did not begin anew
   const at = blades.getAttribute('blade');
   expect(blades.instanceCount).toBeLessThan(many);
@@ -95,9 +89,6 @@ test('a hut rises piece by piece in a bare yard, and taken down it leaves nothin
   pass(GROWN);
   expect(names()).toEqual(before);
   expect(blades.instanceCount).toBe(many);
-  // an island that is loaded shows it as far as it was built
-  const loaded = tiles.add({ ...inStack(glade), building: { kind: 'hut', since: 0 }, stands: 20 }, 8, GROWN, true);
-  expect([...loaded.things].filter(([name]) => name.startsWith('hut')).every(([, { size }]) => size > .99)).toBe(true);
 });
 
 test('a river falls over the end of the island until a tile is placed there', () => {

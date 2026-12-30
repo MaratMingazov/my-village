@@ -5,7 +5,6 @@ import type { Spot } from '../game/placing';
 import { SEEN } from '../game/stack';
 import { SIZE, toWorld, type Place } from '../game/hex';
 import type { Tile } from '../game/tiles';
-import { createArrival } from './arrival';
 import { createHand } from './hand';
 import { createIsland } from './island';
 import { createPetals } from './petals';
@@ -18,9 +17,9 @@ const PLACED = .5, TOUCHED = .35; // how strong the wave from a new tile is, and
 
 export function createScene(onClick: (place: Place, touch: boolean) => void) {
   const world = createWorld(), { scene, seasons, controls } = world;
-  const island = createIsland(scene, seasons), hand = createHand(scene, seasons), stack = createStack(seasons, SEEN), petals = createPetals(scene), arrival = createArrival(scene, seasons);
+  const island = createIsland(scene, seasons), hand = createHand(scene, seasons), stack = createStack(seasons, SEEN), petals = createPetals(scene);
   const pointer = createPointer(world.canvas, world.camera, onClick);
-  for (const part of [island, hand, stack, arrival]) world.onSeason(part.repaint);
+  for (const part of [island, hand, stack]) world.onSeason(part.repaint);
 
   // a rim around the tile with the menu
   const rim = new THREE.Mesh(new THREE.RingGeometry(SIZE * .9, SIZE * 1.01, 6, 1, Math.PI / 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff8e4', transparent: true, opacity: .8, depthTest: false }));
@@ -50,11 +49,9 @@ export function createScene(onClick: (place: Place, touch: boolean) => void) {
     handOnScreen: stack.onScreen,
     showSpots: (spots: Spot[], turn: number) => hand.showSpots(spots, turn),
     // Returns how dark it is, 0..1
-    // step: of the game, with its fraction
-    draw({ dt, time, step, days, game, over, turn }: { dt: number; step: number; game: Game; time: number; days: number; over: Spot | null; turn: number }) {
+    draw({ dt, time, days, game, over, turn }: { dt: number; game: Game; time: number; days: number; over: Spot | null; turn: number }) {
       controls.target.clampLength(0, island.reach + 4); // the island never gets lost
       island.update(dt);
-      arrival.update(dt, time, game, step);
       petals.update(dt);
       hand.update(dt, game, over, turn, night);
       world.canvas.style.cursor = over ? 'pointer' : '';

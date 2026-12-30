@@ -8,7 +8,7 @@ import { createFalls, type Falls } from './falls';
 import { createGround } from './ground';
 import type { Fade } from './instances';
 import { CAMP } from './models/camp';
-import { HUT } from './models/hut';
+import { LUMBERJACK } from './models/lumberjack';
 import { createMeadow, type Field, type Grass } from './meadow';
 import type { Part } from './models/parts';
 import type { Seasons } from './seasons';
@@ -19,22 +19,19 @@ const SETTLE = 1.6; // seconds until a new tile and its trees come to rest
 const REPAINT = 25; // tiles that get new colors in one frame when the season changes
 const STUMPS = 7; // steps until the stumps of a cut forest are gone
 
-export interface Look extends Site { grass?: Grass; building?: Building; stands?: number; yard?: number } // grass: what grows on its meadow, wild if nothing is said, stands: for how many steps the building has been there, yard: how far from the middle nothing grows
-// yard: how far around a building nothing grows, pieces: step: when it is there, x, z: from where it grows
-interface Plan { yard: number; pieces: { step: number; parts: Part[]; x?: number; z?: number }[] }
-const BUILDINGS: Record<Building['kind'], Plan> = { camp: { yard: 1.3, pieces: CAMP }, hut: { yard: 1, pieces: HUT } };
+export interface Look extends Site { grass?: Grass; building?: Building; yard?: number } // grass: what grows on its meadow, wild if nothing is said, yard: how far from the middle nothing grows
+// yard: how far around a building nothing grows
+interface Plan { yard: number; parts: Part[] }
+const BUILDINGS: Record<Building['kind'], Plan> = { camp: { yard: 1.3, parts: CAMP }, hut: { yard: 1, parts: LUMBERJACK } };
 const yardOf = (building?: Building) => building ? BUILDINGS[building.kind].yard : 0;
 // everything that is on the tile with its building, by name
 function furnish(tile: Tile, number: number, grass: Grass, rot: number, building?: Building, yard = yardOf(building)) {
   const things = dress(tile, number, grass);
   for (const [name, { x, z }] of things) if (name !== 'soil' && Math.hypot(x, z) < yard) things.delete(name);
-  if (!building) return things;
-  // the door always looks to where the camera is at first
-  const c = Math.cos(rot), s = Math.sin(rot);
-  BUILDINGS[building.kind].pieces.forEach(({ step, parts, x = 0, z = 0 }, i) => things.set(`${building.kind} ${i}`, { parts, x: x * c - z * s, z: x * s + z * c, rot: -rot, size: 1, stands: () => true, grows: step ? [[0, 0], [step, 1]] : [] }));
+  if (building) things.set(building.kind, { parts: BUILDINGS[building.kind].parts, x: 0, z: 0, rot: -rot, size: 1, stands: () => true, grows: [] }); // the door always looks to where the camera is at first
   return things;
 }
-const isBuilt = (name: string) => Object.keys(BUILDINGS).some(kind => name.startsWith(kind));
+const isBuilt = (name: string) => name in BUILDINGS;
 export interface Shown extends Look { number: number; settled: number; ground: number; field: Field; falls: Falls; things: Map<string, Standing> }
 export const inStack = (tile: Tile): Site => ({ x: 0, z: 0, rot: 0, tile, around: ALONE });
 
@@ -63,7 +60,7 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
     falls.move(tile.falls, tile.x, 0, tile.z, tile.rot);
     for (const [name, standing] of tile.things) {
       const land = landAt(tile, standing.thing.x, standing.thing.z);
-      things.put(standing, name === 'soil' ? 0 : land.height, standing.thing.stands(land), instant);
+      things.put(standing, name === 'soil' ? 0 : land.height, standing.thing.stands(land), instant || isBuilt(name)); // a building is there at once
       things.draw(standing);
     }
   }
@@ -79,7 +76,7 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
     // site.tile: as it lies in the stack, number: its place there, age: in steps
     add(site: Look, number: number, age: number, instant: boolean): Shown {
       const grass = site.grass ?? 'wild', tile: Shown = { ...site, number, settled: instant ? SETTLE : 0, ground: ground.add(), field: meadow.add(grass, number, thin ? 0 : age), falls: [], things: new Map() };
-      for (const [name, thing] of furnish(site.tile, number, grass, site.rot, site.building, site.yard)) if (!thin || !name.startsWith('meadow')) stand(tile, name, thin && name === 'soil' ? slab(thing) : thing, isBuilt(name) ? site.stands ?? 0 : age);
+      for (const [name, thing] of furnish(site.tile, number, grass, site.rot, site.building, site.yard)) if (!thin || !name.startsWith('meadow')) stand(tile, name, thin && name === 'soil' ? slab(thing) : thing, age);
       all.push(tile);
       if (!instant) settling.add(tile);
       level(tile, true, instant);
@@ -99,6 +96,7 @@ export function createTiles(parent: THREE.Object3D, seasons: Seasons, capacity: 
         if (now.has(name)) continue;
         tile.things.delete(name);
         const { thing, size } = standing;
+        if (isBuilt(name) || Math.hypot(thing.x, thing.z) < yardOf(building)) { things.drop(standing); continue; } // the old house, or what would stand in the new one
         if (!thing.trunk || size < .001) { things.remove(standing); continue; }
         things.fell(standing, Math.random() * 2.5);
         stand(tile, `stump ${name}`, { ...stump(thing), stands: () => true }, 0, STUMPS + Math.floor(Math.random() * 4));

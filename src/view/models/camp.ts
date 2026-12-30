@@ -1,4 +1,4 @@
-// How the game begins: a balloon brings the first two people, and they put up a tent in the middle of the island. The front looks along +z.
+// The camp in the middle of the island, and a balloon, which is only in the gallery now. The front looks along +z.
 import { logs, rope, timbers } from './goods';
 import { P, snow, type Part } from './parts';
 import { sheetTent } from './tents';
@@ -16,14 +16,11 @@ export const BALLOON: Part[] = (() => {
   ];
 })();
 
-// The camp, piece by piece. The balloon stands in the middle from LANDS to LEAVES: until then they unload, after that there is room for the tent. All in steps
-export const LANDS = 3.4, LEAVES = 7.2, READY = 11;
-export const FIRE = { x: .5, z: .76 }, TENT = { x: -.3, z: -.22 }, PILE = { x: .68, z: -.8 }, BOARDS = { x: .86, z: -.12 };
-const { frame, inside, sheet } = sheetTent(), TURN = .14;
-export const CAMP: { step: number; parts: Part[]; x?: number; z?: number }[] = [
-  { step: 3, parts: yard(1.3) },
-  { step: 4, ...BOARDS, parts: move(timbers(), 0, 0, 0, .1) }, { step: 5, x: .565, z: -.17, parts: [...crate(0, 0, 0, .22, .2), ...crate(.01, .22, 0, .16, .5)] }, { step: 6, ...PILE, parts: move(logs(), 0, 0, 0, .85) },
-  { step: 5, x: -.98, z: .3, parts: barrel(0, 0) }, { step: 6, x: -.95, z: .54, parts: [...sack(.09, 0, .02), ...sack(-.09, 0, -.02)] },
-  ...[frame, inside, sheet].map((parts, i) => ({ step: 8 + i, ...TENT, parts: move(parts, 0, 0, 0, TURN) })),
-  { step: 10, x: .42, z: -.62, parts: flag(0, 0, 0, 1.15) }, { step: READY, ...FIRE, parts: campfire(0, 0) },
+export const TENT = { x: -.3, z: -.22 };
+const { frame, inside, sheet } = sheetTent();
+// everything around the tent
+export const SUPPLIES: Part[] = [
+  ...move(timbers(), .86, 0, -.12, .1), ...crate(.565, 0, -.17, .22, .2), ...crate(.575, .22, -.17, .16, .5), ...move(logs(), .68, 0, -.8, .85),
+  ...barrel(-.98, .3), ...sack(-.86, 0, .56), ...sack(-1.04, 0, .52), ...flag(.42, 0, -.62, 1.15), ...campfire(.5, .76),
 ];
+export const CAMP: Part[] = [...yard(1.3), ...move([...frame, ...inside, ...sheet], TENT.x, 0, TENT.z, .14), ...SUPPLIES];

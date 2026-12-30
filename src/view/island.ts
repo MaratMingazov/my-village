@@ -30,7 +30,7 @@ export function createIsland(scene: THREE.Scene, seasons: Seasons) {
           Object.assign(before, { drawn: placed.tile, building: placed.building });
         } else {
           const { x, z } = toWorld(placed);
-          shown.set(key, { drawn: placed.tile, building: placed.building, tile: tiles.add({ x, z, rot: -placed.turn * Math.PI / 3, tile, around: land, building: placed.building, stands: placed.building && game.step - placed.building.since }, placed.number, game.step - placed.since, instant) });
+          shown.set(key, { drawn: placed.tile, building: placed.building, tile: tiles.add({ x, z, rot: -placed.turn * Math.PI / 3, tile, around: land, building: placed.building }, placed.number, game.step - placed.since, instant) });
           reach = Math.max(reach, Math.hypot(x, z));
           fresh.push(placed);
         }

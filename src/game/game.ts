@@ -4,9 +4,9 @@ import { fits } from './placing';
 import { draw, fillStack, upcoming } from './stack';
 import { covered, FIRST_TILE, has, patches, turned, type Cover, type Tile } from './tiles';
 
-// What people have built in the middle of a tile, one on each. since: the step it was begun
-// camp: the first people begin with it in the middle of the island, it is always there
-export interface Building { kind: 'camp' | 'hut'; since: number }
+// What people have built in the middle of a tile, one on each. It is there at once
+// camp: stands in the middle of the island from the beginning, it is always there, hut: of a lumberjack
+export interface Building { kind: 'camp' | 'hut' }
 // tile: as it lies on the island, turn: how it was turned for that, number: its place in the stack, born: the step it was placed at,
 // since: the step its cover was planted at
 export interface Placed extends Place { building?: Building; tile: Tile; turn: number; number: number; born: number; since: number; player: number }
@@ -30,7 +30,7 @@ export type Command =
 export function newGame(seed: number): Game {
   const middle: Place = { q: 0, r: 0 }, places = [middle, ...SIDES.map(side => neighbour(middle, side))];
   const first = places.map((place, i): Placed => ({ ...place, tile: FIRST_TILE, turn: 0, number: -1 - i, born: 0, since: 0, player: 0 })); // the stack counts from 0
-  first[0].building = { kind: 'camp', since: 0 };
+  first[0].building = { kind: 'camp' };
   const game: Game = { seed, step: 0, taken: 0, next: [], island: new Map(first.map(placed => [keyOf(placed), placed])) };
   fillStack(game);
   return game;
@@ -42,7 +42,9 @@ export const isGrown = (game: Game, { since }: Placed) => game.step - since >= G
 export const canCut = (game: Game, placed: Placed) => has(placed.tile, 'forest') && isGrown(game, placed);
 export const canPlant = ({ tile, building }: Placed) => !building && has(tile, 'grass');
 // The middle of the tile must be flat and dry, and some of it a meadow: a forest has to be cut first
-export const canBuild = ({ tile, building }: Placed) => !building && has(tile, 'grass') && !tile.sides.some(side => side.river) && patches(tile).every(({ relief }) => relief === 'plain');
+const hasRoom = ({ tile, building }: Placed) => !building && has(tile, 'grass') && !tile.sides.some(side => side.river) && patches(tile).every(({ relief }) => relief === 'plain');
+// and a lumberjack needs a forest on this tile or next to it
+export const canBuild = (game: Pick<Game, 'island'>, placed: Placed) => hasRoom(placed) && [placed, ...SIDES.map(side => game.island.get(keyOf(neighbour(placed, side))))].some(near => near && has(near.tile, 'forest'));
 export const canTakeDown = ({ building }: Placed) => !!building && building.kind !== 'camp';
 
 // another cover on the whole tile, it begins to grow now
@@ -75,8 +77,8 @@ export function apply(game: Game, command: Command): boolean {
     }
     case 'build': {
       const placed = game.island.get(keyOf(command));
-      if (!placed || !canBuild(placed)) return false;
-      placed.building = { kind: command.kind, since: game.step };
+      if (!placed || !canBuild(game, placed)) return false;
+      placed.building = { kind: command.kind };
       return true;
     }
     case 'takeDown': {
