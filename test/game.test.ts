@@ -132,6 +132,12 @@ test('a hut stands next to a forest on a flat and dry tile with some meadow, one
   expect(act('takeDown')).toBe(false);
   expect(build(9)).toBe(false);
   expect(build()).toBe(false); // no forest near
+  const beside = game.island.get('1,-1')!, facing = opposite(SIDES.find(side => keyOf(neighbour(first, side)) === '1,-1')!);
+  const wood = (at: number) => tileOf(SIDES.map(side => side === at ? 'forest' : 'meadow'));
+  beside.tile = wood(opposite(facing));
+  expect(build()).toBe(false); // only at the far side of the next tile
+  beside.tile = wood(facing);
+  expect(canBuild(game, first)).toBe(true);
   game.island.get('1,-1')!.tile = tileOf(Array(6).fill('forest'));
   expect(build()).toBe(true);
   expect(first.building).toEqual({ kind: 'hut' });
@@ -231,8 +237,8 @@ test('an island turns into text and back', () => {
     apply(game, { type: 'step' });
   }
   for (const { q, r } of game.island.values()) apply(game, { type: 'build', kind: 'hut', player: 1, q, r }); // wherever there is room
-  const cut = [...game.island.values()].filter(placed => !placed.building && canCut(game, placed)).slice(0, 5);
-  expect(cut.length).toBe(5);
+  const cut = [...game.island.values()].filter(placed => !placed.building && canCut(game, placed)).slice(0, 4);
+  expect(cut.length).toBe(4);
   for (const { q, r } of cut) apply(game, { type: 'cut', player: 1, q, r });
   expect(apply(game, { type: 'plant', player: 1, q: cut[0].q, r: cut[0].r })).toBe(true);
   expect(load(save(game))).toEqual(game);

@@ -1,8 +1,8 @@
 // The state of the game and everything that can change it. Knows nothing about the picture.
-import { keyOf, neighbour, SIDES, type Place } from './hex';
+import { keyOf, neighbour, opposite, SIDES, type Place } from './hex';
 import { fits } from './placing';
 import { draw, fillStack, upcoming } from './stack';
-import { covered, FIRST_TILE, has, patches, turned, type Cover, type Tile } from './tiles';
+import { covered, FIRST_TILE, groundOf, has, patches, turned, type Cover, type Tile } from './tiles';
 
 // What people have built in the middle of a tile, one on each. It is there at once
 // camp: stands in the middle of the island from the beginning, it is always there, hut: of a lumberjack
@@ -47,8 +47,13 @@ export const canCut = (game: Game, placed: Placed) => has(placed.tile, 'forest')
 export const canPlant = (game: Game, placed: Placed) => !placed.building && has(placed.tile, 'grass') && isTended(game, placed);
 // The middle of the tile must be flat and dry, and some of it a meadow: a forest has to be cut first
 const hasRoom = ({ tile, building }: Placed) => !building && has(tile, 'grass') && !tile.sides.some(side => side.river) && patches(tile).every(({ relief }) => relief === 'plain');
-// and a lumberjack needs a forest on this tile or next to it
-export const canBuild = (game: Game, placed: Placed) => hasRoom(placed) && around(game, placed).some(({ tile }) => has(tile, 'forest'));
+// Is there a forest on this tile, or one that touches its edge. A forest at the far side of the next tile is not enough
+const touchesForest = ({ island }: Game, placed: Placed) => has(placed.tile, 'forest') || SIDES.some(side => {
+  const edge = island.get(keyOf(neighbour(placed, side)))?.tile.sides[opposite(side)];
+  return !!edge && !edge.river && groundOf(edge) === 'forest';
+});
+// and a lumberjack lives right at the trees
+export const canBuild = (game: Game, placed: Placed) => hasRoom(placed) && touchesForest(game, placed);
 export const canTakeDown = ({ building }: Placed) => !!building && building.kind !== 'camp';
 
 // another cover on the whole tile, it begins to grow now
