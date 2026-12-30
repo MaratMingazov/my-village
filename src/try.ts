@@ -77,7 +77,7 @@ async function copyIsland(game: Game) {
   try { await navigator.clipboard.writeText(text); alert('The island is copied, now paste it into the chat'); } catch { prompt('Copy this:', text); }
 }
 
-interface Picture { onScreen: (place: Place, high?: number) => { x: number; y: number }; handOnScreen: () => { x: number; y: number }; meter: ReturnType<typeof createCost> }
+interface Picture { onScreen: (place: Place, high?: number) => { x: number; y: number }; handOnScreen: () => { x: number; y: number }; overview: () => void; meter: ReturnType<typeof createCost> }
 // changed: show what has become of the game
 export function createTry(game: Game, clock: Clock, changed: () => void, picture: Picture) {
   const skip = (steps: number) => { while (steps-- > 0) apply(game, { type: 'step' }); changed(); };
@@ -103,8 +103,14 @@ export function createTry(game: Game, clock: Clock, changed: () => void, picture
     },
   };
   Object.assign(window, { village });
+  // the finished islands, each at the address with its name
+  const NAMES = ['valley', 'lake', 'rivers', 'crescent', 'peak'] as const;
+  const visit = async (name: typeof NAMES[number]) => { village.load((await import('./islands')).ISLANDS[name]); picture.overview(); };
+  const follow = () => { const name = NAMES.find(name => location.hash === `#${name}`); if (name) void visit(name); };
+  addEventListener('hashchange', follow);
+  follow();
   if (location.hash !== '#try') return;
   const numbers = createNumbers(game, picture);
-  createButtons(clock, { '# numbers': () => { numbers.hidden = !numbers.hidden; }, '📋 copy island': () => { void copyIsland(game); }, '+10 steps': () => skip(10), '+50 tiles': () => village.grow(50), ...grassButtons });
+  createButtons(clock, { '# numbers': () => { numbers.hidden = !numbers.hidden; }, '📋 copy island': () => { void copyIsland(game); }, '+10 steps': () => skip(10), '+50 tiles': () => village.grow(50), ...Object.fromEntries(NAMES.map(name => [`🏝 ${name}`, () => { void visit(name); }])), ...grassButtons });
   createMeter(game, picture.meter);
 }

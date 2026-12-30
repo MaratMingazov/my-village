@@ -44,6 +44,8 @@ export function createScene(onClick: (place: Place, touch: boolean) => void) {
       rim.visible = !!place;
       if (place) { const { x, z } = toWorld(place); rim.position.set(x, .04, z); }
     },
+    // the whole island at once
+    overview() { const far = Math.max(34, island.reach * 3.7); controls.target.set(0, 0, far * .05); world.camera.position.set(0, far * .72, far * .72); },
     // a point above the middle of a tile, in pixels
     onScreen(place: Place, high = 1.6) { const { x, z } = toWorld(place); return world.onScreen(x, high, z); },
     handOnScreen: stack.onScreen,
