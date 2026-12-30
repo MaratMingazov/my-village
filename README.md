@@ -2,7 +2,7 @@
 
 *A quiet island that you lay out yourself, tile by tile.*
 
-### [▶ Play in your browser](https://maratmingazov.github.io/my-village/)
+### [▶ Play](https://maratmingazov.github.io/my-village/)
 
 [![My Village: a floating island with snowy mountains, a river that runs into a lake, forests, small huts with orange roofs and a tent](public/preview.jpg)](https://maratmingazov.github.io/my-village/)
 
@@ -42,10 +42,6 @@ Five finished islands, you can also go on building them:
 [a great mountain](https://maratmingazov.github.io/my-village/#peak)
 
 ---
-
-The project is free and non-commercial, with no ads and nothing to buy. If you enjoy it, you can support
-me with a ⭐ on this repository or [buy me a coffee ☕](https://ko-fi.com/maratmingazov). It would make me
-really happy!
 
 You may also like [Life: Village](https://github.com/MaratMingazov/conway-village), an island that lives
 by itself.
