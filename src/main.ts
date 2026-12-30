@@ -1,5 +1,5 @@
 // Ties everything together: the game, what the player does, the clock and the picture.
-import { apply, canBuild, canCut, canPlant, canTakeDown, newGame, type Command } from './game/game';
+import { apply, canBuild, canCut, canPlant, canTakeDown, isTended, newGame, type Command } from './game/game';
 import { spotsFor, type Spot } from './game/placing';
 import { upcoming } from './game/stack';
 import { keyOf, type Place } from './game/hex';
@@ -47,8 +47,8 @@ function put({ q, r }: Place) { if (apply(game, { type: 'place', player: ME, q, 
 function select(place: Place | null) {
   const placed = place && game.island.get(keyOf(place)), actions: Action[] = [];
   const order = (command: Command) => () => { if (apply(game, command)) { select(null); show(); findSpots(); } }; // there may be other ground now, so other tiles fit next to it
-  if (placed && has(placed.tile, 'forest')) actions.push({ name: canCut(game, placed) ? '🪓 Cut the trees' : '🌱 Still growing', does: canCut(game, placed) ? order({ type: 'cut', player: ME, q: placed.q, r: placed.r }) : null });
-  if (placed && canPlant(placed)) actions.push({ name: '🌳 Plant trees', does: order({ type: 'plant', player: ME, q: placed.q, r: placed.r }) });
+  if (placed && has(placed.tile, 'forest') && isTended(game, placed)) actions.push({ name: canCut(game, placed) ? '🪓 Cut the trees' : '🌱 Still growing', does: canCut(game, placed) ? order({ type: 'cut', player: ME, q: placed.q, r: placed.r }) : null });
+  if (placed && canPlant(game, placed)) actions.push({ name: '🌳 Plant trees', does: order({ type: 'plant', player: ME, q: placed.q, r: placed.r }) });
   if (placed && canBuild(game, placed)) actions.push({ name: "🛖 Build a lumberjack's hut", does: order({ type: 'build', kind: 'hut', player: ME, q: placed.q, r: placed.r }) });
   if (placed && canTakeDown(placed)) actions.push({ name: '🧹 Take it down', does: order({ type: 'takeDown', player: ME, q: placed.q, r: placed.r }) });
   selected = actions.length ? place : null;

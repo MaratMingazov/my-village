@@ -39,12 +39,16 @@ export function newGame(seed: number): Game {
 /* ───────── The forest ───────── */
 export const GROWN = 30; // steps until a forest has grown up and can be cut
 export const isGrown = (game: Game, { since }: Placed) => game.step - since >= GROWN;
-export const canCut = (game: Game, placed: Placed) => has(placed.tile, 'forest') && isGrown(game, placed);
-export const canPlant = ({ tile, building }: Placed) => !building && has(tile, 'grass');
+// the tile itself and those next to it
+const around = ({ island }: Game, placed: Placed) => [placed, ...SIDES.flatMap(side => island.get(keyOf(neighbour(placed, side))) ?? [])];
+// Lumberjacks look after the forest around their huts, nobody cuts or plants anything anywhere else
+export const isTended = (game: Game, placed: Placed) => around(game, placed).some(({ building }) => building?.kind === 'hut');
+export const canCut = (game: Game, placed: Placed) => has(placed.tile, 'forest') && isGrown(game, placed) && isTended(game, placed);
+export const canPlant = (game: Game, placed: Placed) => !placed.building && has(placed.tile, 'grass') && isTended(game, placed);
 // The middle of the tile must be flat and dry, and some of it a meadow: a forest has to be cut first
 const hasRoom = ({ tile, building }: Placed) => !building && has(tile, 'grass') && !tile.sides.some(side => side.river) && patches(tile).every(({ relief }) => relief === 'plain');
 // and a lumberjack needs a forest on this tile or next to it
-export const canBuild = (game: Pick<Game, 'island'>, placed: Placed) => hasRoom(placed) && [placed, ...SIDES.map(side => game.island.get(keyOf(neighbour(placed, side))))].some(near => near && has(near.tile, 'forest'));
+export const canBuild = (game: Game, placed: Placed) => hasRoom(placed) && around(game, placed).some(({ tile }) => has(tile, 'forest'));
 export const canTakeDown = ({ building }: Placed) => !!building && building.kind !== 'camp';
 
 // another cover on the whole tile, it begins to grow now
@@ -71,7 +75,7 @@ export function apply(game: Game, command: Command): boolean {
     }
     case 'plant': {
       const placed = game.island.get(keyOf(command));
-      if (!placed || !canPlant(placed)) return false;
+      if (!placed || !canPlant(game, placed)) return false;
       changeCover(game, placed, 'forest');
       return true;
     }

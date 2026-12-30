@@ -87,7 +87,7 @@ test('a tile remembers the step it was placed at', () => {
 });
 
 test('a forest is cut when it has grown, becomes a meadow and can be planted again', () => {
-  const game = load('island 3 0 0 gggggg,gggggg,gggggg 0,0,0,-1,-1000,-1000,0,GgfFgg'), pass = (n: number) => { while (n--) apply(game, { type: 'step' }); }, first = game.island.get('0,0')!;
+  const game = load('island 3 0 0 gggggg,gggggg,gggggg 0,0,0,-1,-1000,-1000,0,GgfFgg 1,0,0,-2,0,0,0,gggggg,hut'), pass = (n: number) => { while (n--) apply(game, { type: 'step' }); }, first = game.island.get('0,0')!;
   const act = (type: 'cut' | 'plant') => apply(game, { type, player: 1, q: 0, r: 0 });
   const rivers = first.tile.sides.map(side => side.river);
   expect(act('cut')).toBe(true);
@@ -103,8 +103,18 @@ test('a forest is cut when it has grown, becomes a meadow and can be planted aga
   expect(first.tile.sides.map(side => side.river)).toEqual(rivers);
 });
 
+test('trees are cut and planted only around the hut of a lumberjack', () => {
+  const game = newGame(3), plant = (q: number, r: number) => apply(game, { type: 'plant', player: 1, q, r }), cut = (q: number, r: number) => apply(game, { type: 'cut', player: 1, q, r }), wood = tileOf(Array(6).fill('forest'));
+  for (const key of ['1,-1', '-1,0']) Object.assign(game.island.get(key)!, { tile: wood, since: -GROWN });
+  expect(plant(0, 1) || cut(1, -1)).toBe(false); // no hut yet
+  expect(apply(game, { type: 'build', kind: 'hut', player: 1, q: 1, r: 0 })).toBe(true);
+  expect(plant(0, 1) && cut(1, -1) && plant(1, -1)).toBe(true);
+  expect(plant(-1, 1) || cut(-1, 0)).toBe(false); // two tiles away
+});
+
 test('nothing is planted on mountains and lakes', () => {
   const game = newGame(3);
+  game.island.get('0,1')!.building = { kind: 'hut' };
   game.island.get('1,0')!.tile = tileOf(['mountain', 'water', 'mountain', 'water', 'mountain', 'water']);
   expect(apply(game, { type: 'plant', player: 1, q: 1, r: 0 })).toBe(false);
   expect(apply(game, { type: 'plant', player: 1, q: 9, r: 9 })).toBe(false);
@@ -122,14 +132,14 @@ test('a hut stands next to a forest on a flat and dry tile with some meadow, one
   expect(act('takeDown')).toBe(false);
   expect(build(9)).toBe(false);
   expect(build()).toBe(false); // no forest near
-  expect(apply(game, { type: 'plant', player: 1, q: 1, r: -1 })).toBe(true);
+  game.island.get('1,-1')!.tile = tileOf(Array(6).fill('forest'));
   expect(build()).toBe(true);
   expect(first.building).toEqual({ kind: 'hut' });
   expect(build()).toBe(false);
   expect(act('plant')).toBe(false);
   expect(load(save(game))).toEqual(game);
   expect(act('takeDown')).toBe(true);
-  expect(act('plant')).toBe(true);
+  expect(act('plant')).toBe(false); // nobody is there to do it
   expect(load(save(game))).toEqual(game);
 });
 
@@ -220,10 +230,11 @@ test('an island turns into text and back', () => {
     apply(game, { type: 'place', player: 1, q: spot.q, r: spot.r, turn: spot.turns[Math.floor(r() * spot.turns.length)] });
     apply(game, { type: 'step' });
   }
-  const cut = [...game.island.values()].filter(placed => canCut(game, placed)).slice(0, 5);
+  for (const { q, r } of game.island.values()) apply(game, { type: 'build', kind: 'hut', player: 1, q, r }); // wherever there is room
+  const cut = [...game.island.values()].filter(placed => !placed.building && canCut(game, placed)).slice(0, 5);
   expect(cut.length).toBe(5);
   for (const { q, r } of cut) apply(game, { type: 'cut', player: 1, q, r });
-  apply(game, { type: 'plant', player: 1, q: cut[0].q, r: cut[0].r });
+  expect(apply(game, { type: 'plant', player: 1, q: cut[0].q, r: cut[0].r })).toBe(true);
   expect(load(save(game))).toEqual(game);
   expect(() => load('hello')).toThrow();
   expect(() => load('island 604896523 34 1 0,0,0,-1,-1000,-1000,0')).toThrow(); // from before the tiles were written
