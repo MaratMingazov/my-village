@@ -13,8 +13,7 @@ import { createStack } from './stack';
 import { startWave } from './waves';
 import { createWorld } from './world';
 
-// the waves from a new tile and from one that was clicked: how strong, and how far they run. The middle of the next tile is 3.5 away
-const PLACED = [.5, 11] as const, TOUCHED = [.2, 3] as const;
+const WAVE = .2; // how strong the wave is from a tile that was placed or clicked
 
 export function createScene(onClick: (place: Place, touch: boolean) => void) {
   const world = createWorld(), { scene, seasons, controls } = world;
@@ -34,10 +33,10 @@ export function createScene(onClick: (place: Place, touch: boolean) => void) {
     meter: world.meter,
     sync(game: Game, instant = false) {
       const fresh = island.sync(game, instant);
-      if (!instant && fresh.length < 5) for (const { x, z } of fresh) { petals.rise(x, z); startWave(x, z, ...PLACED); }
+      if (!instant && fresh.length < 5) for (const { x, z } of fresh) { petals.rise(x, z); startWave(x, z, WAVE); }
     },
     // a tile of the island was clicked
-    touch(place: Place) { const { x, z } = toWorld(place); startWave(x, z, ...TOUCHED); },
+    touch(place: Place) { const { x, z } = toWorld(place); startWave(x, z, WAVE); },
     // the tile in hand and the next ones
     take(next: { tile: Tile; number: number }[]) { hand.take(next[0].tile, next[0].number); stack.show(next); },
     // the tile with the menu, null: none

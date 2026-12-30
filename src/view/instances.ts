@@ -41,7 +41,7 @@ export interface Fade { value: number; waves?: boolean }
 // Makes a material see WORLD, fade and the waves
 export function prepare<M extends THREE.Material>(material: M, fade: Fade, change: (shader: THREE.WebGLProgramParametersWithUniforms) => void, key: string): M {
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { time: WORLD.time, snow: WORLD.snow, dark: WORLD.dark, fade, waves: WAVES.waves, reaches: WAVES.reaches, waving: fade.waves && !(material instanceof THREE.MeshDepthMaterial) ? WAVES.waving : STILL });
+    Object.assign(shader.uniforms, { time: WORLD.time, snow: WORLD.snow, dark: WORLD.dark, fade, waves: WAVES.waves, waving: fade.waves && !(material instanceof THREE.MeshDepthMaterial) ? WAVES.waving : STILL });
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', 'uniform float fade, time;\n#include <common>')
       .replace('#include <clipping_planes_fragment>', `if (fade < .99 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) > fade) discard;`);
     change(shader);
