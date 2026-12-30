@@ -3,16 +3,18 @@
 import * as THREE from 'three';
 
 const MANY = 6; // waves at once, a new one takes the place of the oldest
-const REACH = 11, DELAY = .055; // how far a wave runs, about three tiles, and how many seconds it needs for one unit of the world
+const DELAY = .055; // how many seconds it needs for one unit of the world
 const LIFE = 3; // seconds until nothing of it can be seen
 
-// waves: x, z, age in seconds, strength: how deep the ground goes down
-export const WAVES = { waves: { value: Array.from({ length: MANY }, () => new THREE.Vector4()) }, waving: { value: 0 } };
+// waves: x, z, age in seconds, strength: how deep the ground goes down, reaches: how far each of them runs
+export const WAVES = { waves: { value: Array.from({ length: MANY }, () => new THREE.Vector4()) }, reaches: { value: Array<number>(MANY).fill(1) }, waving: { value: 0 } };
 export const STILL = { value: 0 }; // instead of waving, for what does not belong to the island
 
-export function startWave(x: number, z: number, strength: number) {
-  const list = WAVES.waves.value;
+export function startWave(x: number, z: number, strength: number, reach: number) {
+  const list = WAVES.waves.value, reaches = WAVES.reaches.value;
   list.unshift(list.pop()!.set(x, z, 0, strength)); // the youngest is the first one
+  reaches.pop();
+  reaches.unshift(reach);
   WAVES.waving.value = Math.min(MANY, WAVES.waving.value + 1);
 }
 export function updateWaves(dt: number) {
@@ -23,12 +25,12 @@ export function updateWaves(dt: number) {
 
 const f = (n: number) => n.toFixed(6);
 export const WAVE_CODE = `
-  uniform vec4 waves[${MANY}]; uniform int waving;
+  uniform vec4 waves[${MANY}]; uniform float reaches[${MANY}]; uniform int waving;
   float waveAt(vec2 p) {
     float y = 0.;
     for (int i = 0; i < waving; i++) {
       float far = length(p - waves[i].xy), t = waves[i].z - far * ${f(DELAY)};
-      if (far < ${f(REACH)} && t > 0.) y -= waves[i].w * (1. - far / ${f(REACH)}) * exp(-2.4 * t) * sin(5. * t);
+      if (far < reaches[i] && t > 0.) y -= waves[i].w * (1. - far / reaches[i]) * exp(-2.4 * t) * sin(5. * t);
     }
     return y;
   }`;
