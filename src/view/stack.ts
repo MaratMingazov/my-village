@@ -11,6 +11,7 @@ const HEIGHTS = [7.6, 3.5, 0]; // where the tile in hand and the next ones are
 const BOTTOM = -3.8, TOP = 9.6, WIDTH = 6; // what the camera sees, in units of the world
 const BIG = 1.2; // the tile in hand is larger
 const RISE = .55; // seconds in which the stack moves up
+const LEAVE = 9; // how quickly it goes down out of sight and comes back
 const LAYER = .5, SLAB = .7, PILE = 12; // how thick a tile of the pile is, a tile above it, how many tiles of the pile are drawn
 const DAY = new THREE.Color('#ffe2b4'), NIGHT = new THREE.Color('#8fa6ff'); // sunlight and moonlight
 const GREEN = '#8db453', SOIL = ['#b98a5b', '#ad7f53', '#c09466'];
@@ -38,7 +39,7 @@ export function createStack(seasons: Seasons, count: number) {
     return { group, tiles: createTiles(group, seasons, 128, 'stacked') };
   });
   const point = new THREE.Vector3(), box = { x: 0, w: 0, h: 0 }; // box: where on the screen the stack is, in pixels from the bottom left
-  let angle = 0, rise = 0, top = -1; // rise: 1 when a tile was just taken, 0 when the others have moved up, top: number of the tile in hand
+  let angle = 0, rise = 0, top = -1, away = 0; // away: 1 when it is hidden below the screen, rise: 1 when a tile was just taken, 0 when the others have moved up, top: number of the tile in hand
   return {
     repaint() { pile.repaint(); for (const { tiles } of places) tiles.repaint(); },
     // forests are shown grown up, to tell them from meadows. On the island they begin with young trees
@@ -53,7 +54,9 @@ export function createStack(seasons: Seasons, count: number) {
       return { x: box.x + (x + 1) / 2 * box.w, y: innerHeight - (y + 1) / 2 * box.h };
     },
     // azimuth: where the camera stands, so the tile looks here as it does on the island
-    draw(renderer: THREE.WebGLRenderer, dt: number, turn: number, azimuth: number, night: number) {
+    draw(renderer: THREE.WebGLRenderer, dt: number, turn: number, azimuth: number, night: number, hidden: boolean) {
+      away += (Number(hidden) - away) * (1 - Math.exp(-dt * LEAVE));
+      if (hidden && away > .99) return;
       angle += (-turn * Math.PI / 3 - angle) * (1 - Math.exp(-dt * 14));
       rise = Math.max(0, rise - dt / RISE);
       const below = rise * rise * (3 - 2 * rise); // how much of the way up is still ahead
@@ -78,7 +81,7 @@ export function createStack(seasons: Seasons, count: number) {
       Object.assign(box, { x, w, h });
       renderer.autoClear = false;
       renderer.setScissorTest(true);
-      renderer.setViewport(x, 0, w, h);
+      renderer.setViewport(x, -h * away, w, h);
       renderer.setScissor(x, 0, w, h);
       renderer.clearDepth();
       renderer.render(scene, camera);

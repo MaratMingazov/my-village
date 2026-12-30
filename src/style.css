@@ -10,7 +10,11 @@ canvas { display: block; touch-action: none; }
 
 #hand { position: fixed; left: 24px; bottom: 24px; display: flex; gap: 10px; }
 /* left of the tile in hand. --unit is the same as in stack.ts */
-#skip { --unit: min(32px, 4.9vh, 6vw); position: fixed; right: calc(var(--unit) * 6.6); bottom: calc(var(--unit) * 9); }
+#skip, #stack { --unit: min(32px, 4.9vh, 6vw); position: fixed; right: calc(var(--unit) * 6.6); bottom: calc(var(--unit) * 9); }
+#stack { margin-bottom: -44px; }
+/* the stack is hidden */
+.bare #stack { right: 24px; bottom: 24px; margin: 0; }
+.bare #skip, .bare #numbers div:last-child { display: none; }
 #skip.needed { background: var(--card); animation: needed 1.2s ease-in-out infinite alternate; } /* the tile fits nowhere */
 @keyframes needed { to { transform: scale(1.12); } }
 /* over the chosen tile */

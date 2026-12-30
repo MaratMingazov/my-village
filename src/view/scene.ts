@@ -50,15 +50,15 @@ export function createScene(onClick: (place: Place, touch: boolean) => void) {
     onScreen(place: Place, high = 1.6) { const { x, z } = toWorld(place); return world.onScreen(x, high, z); },
     handOnScreen: stack.onScreen,
     showSpots: (spots: Spot[], turn: number) => hand.showSpots(spots, turn),
-    // Returns how dark it is, 0..1
-    draw({ dt, time, days, game, over, turn }: { dt: number; game: Game; time: number; days: number; over: Spot | null; turn: number }) {
+    // Returns how dark it is, 0..1. bare: without the stack
+    draw({ dt, time, days, game, over, turn, bare }: { dt: number; bare: boolean; game: Game; time: number; days: number; over: Spot | null; turn: number }) {
       controls.target.clampLength(0, island.reach + 4); // the island never gets lost
       island.update(dt);
       petals.update(dt);
       hand.update(dt, game, over, turn, night);
       world.canvas.style.cursor = over ? 'pointer' : '';
       night = world.draw(time, days, island.reach);
-      stack.draw(world.renderer, dt, turn, controls.getAzimuthalAngle(), night);
+      stack.draw(world.renderer, dt, turn, controls.getAzimuthalAngle(), night, bare);
       return night;
     },
   };

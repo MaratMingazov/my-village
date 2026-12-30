@@ -17,6 +17,7 @@ const game = newGame(randomSeed()), clock = { days: START_HOUR / 24 }; // days: 
 const menu = createMenu($('#menu'));
 let turn = 0, spots: Spot[] = []; // turn grows past 6, so the tile turns the short way
 let chosen: Spot | null = null; // the free place picked by touch, waiting for ✓
+let bare = false; // the stack is hidden: one only looks at the island and what stands there, no tile is in hand
 let selected: Place | null = null; // the tile of the island with the menu over it
 const facing = () => (turn % 6 + 6) % 6;
 const spotAt = (place: Place | null) => place && spots.find(s => s.q === place.q && s.r === place.r) || null;
@@ -37,6 +38,7 @@ function choose(spot: Spot | null) {
   $<HTMLButtonElement>('#place').disabled = !spot?.turns.includes(facing());
 }
 function rotate(by: number) {
+  if (bare) return;
   turn += by;
   scene.showSpots(spots, facing());
   choose(chosen);
@@ -58,10 +60,16 @@ function select(place: Place | null) {
 
 /* ───────── Showing what has changed ───────── */
 function findSpots() {
-  spots = spotsFor(game, upcoming(game));
+  spots = bare ? [] : spotsFor(game, upcoming(game));
   scene.showSpots(spots, facing());
-  $('#skip').classList.toggle('needed', !spots.length);
+  $('#skip').classList.toggle('needed', !bare && !spots.length);
   choose(null);
+}
+function hideStack(hide: boolean) {
+  bare = hide;
+  document.body.classList.toggle('bare', bare);
+  $('#stack').textContent = bare ? 'Show tiles' : 'Hide tiles';
+  findSpots();
 }
 let taken = -1;
 function show(instant = false) {
@@ -75,6 +83,7 @@ function show(instant = false) {
 
 addEventListener('keydown', e => {
   if (e.code === 'Escape') select(null);
+  if (e.code === 'KeyT' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) hideStack(!bare);
   if (e.code !== 'Space') return;
   e.preventDefault();
   if (!e.repeat) rotate(e.shiftKey ? -1 : 1);
@@ -82,6 +91,7 @@ addEventListener('keydown', e => {
 $('#turn').onclick = () => rotate(1);
 $('#place').onclick = () => { if (chosen) put(chosen); };
 $('#skip').onclick = () => { if (apply(game, { type: 'skip', player: ME })) show(); };
+$('#stack').onclick = () => hideStack(!bare);
 
 /* ───────── Clock ───────── */
 let last = 0, sinceStep = 0;
@@ -93,7 +103,7 @@ scene.onFrame(ms => {
   clock.days += dt / DAY_LENGTH;
   sinceStep += dt;
   if (sinceStep > STEP) { sinceStep -= STEP; apply(game, { type: 'step' }); show(); }
-  const night = scene.draw({ dt, time, days: clock.days, game, over: chosen ?? spotAt(scene.hovered()), turn });
+  const night = scene.draw({ dt, time, days: clock.days, game, over: chosen ?? spotAt(scene.hovered()), turn, bare });
   if (selected) { const { x, y } = scene.onScreen(selected); menu.move(x, y); }
   document.body.classList.toggle('dark', night > .2);
 });
