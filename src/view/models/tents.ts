@@ -1,8 +1,6 @@
-// Tents to choose from for the camp, only in the gallery: thick canvas, smooth poles, soft shadows. The shapes are in view/soft.ts. The front looks along +z.
-import { BOARDS, CAMP, PILE, rope, TENT } from './camp';
-import { CORD, logs, shade, timber, timbers } from './goods';
+// Tents: thick canvas, smooth poles, soft shadows. The shapes are in view/soft.ts. The front looks along +z.
+import { CORD, rope, shade, timber } from './goods';
 import { P, snow, type Part } from './parts';
-import { move } from './town';
 
 const IRON = '#55565c';
 
@@ -16,23 +14,29 @@ const peg = (x: number, z: number, s: number): Part[] => [timber([x, -.02, z], [
 // a mattress with a blanket and a pillow, the head is at the back
 const bed = (x: number, z: number, blanket: string): Part[] => [P('rbox', x, .06, z, .26, .1, .68, '#d8c9a4', { skin: 'felt' }), P('rbox', x, .085, z + .1, .285, .1, .47, blanket, { skin: 'felt' }), P('rbox', x, .125, z - .25, .2, .08, .13, '#f6f0e0', { skin: 'felt' })];
 
-// Three strong poles at each end, a big sheet over a small tent. As in doc/tent.jpg
-const heavy = (): Part[] => {
+// Three strong poles at each end, a big sheet over a small tent. As in doc/tent.jpg. In the order in which it is put up
+export const sheetTent = (): Record<'frame' | 'inside' | 'sheet', Part[]> => {
   const h = .92, d = 1.14, end = d / 2, wide = .58, edge = .2, side = .37, long = .98, CLOTH = '#d3c69c', BELOW = '#bfb086';
-  return [
-    shade(side + .24, long / 2 + .2),
-    ...[0, Math.PI].flatMap(r => [P('sheet', 0, edge, 0, wide, h - edge, d, CLOTH, { skin: 'felt', r }), snow('sheetsnow', 0, edge, 0, wide, h - edge, d, { skin: 'felt', r })]),
-    P('inner', 0, 0, 0, side, h - .07, long, BELOW, { skin: 'felt' }), P('frontL', 0, 0, long / 2 - .01, side, h - .08, 1, BELOW, { skin: 'felt' }), P('frontR', 0, 0, long / 2 - .01, side, h - .08, 1, BELOW, { skin: 'felt' }),
-    ...(['behindL', 'behindR'] as const).map(geo => P(geo, 0, 0, -long / 2 + .01, side, h - .08, 1, BELOW, { skin: 'felt', r: Math.PI })),
-    timber([0, h - .03, -end - .09], [0, h - .03, end + .09], .026),
-    ...[-1, 1].flatMap(e => [leg(-.54, e * (end + .1), .035, h, e * (end + .05)), leg(.54, e * (end + .1), -.035, h, e * (end + .05)), leg(-e * .2, e * (end + .32), 0, h, e * (end + .085)), ...cord(0, h + .01, e * (end + .065), .066)]),
-    ...[-1, 1].flatMap(s => [-1, 0, 1].flatMap(at => { const z = at * end * .95; return [...peg(s * (wide + .16), z, s), rope(s * (wide + .01), edge + .015, at * end * .97, s * (wide + .15), .12, z, .009)]; })),
-    ...bed(.12, .02, '#9c5146'),
-  ];
+  return {
+    frame: [
+      timber([0, h - .03, -end - .09], [0, h - .03, end + .09], .026),
+      ...[-1, 1].flatMap(e => [leg(-.54, e * (end + .1), .035, h, e * (end + .05)), leg(.54, e * (end + .1), -.035, h, e * (end + .05)), leg(-e * .2, e * (end + .32), 0, h, e * (end + .085)), ...cord(0, h + .01, e * (end + .065), .066)]),
+    ],
+    inside: [
+      shade(side + .24, long / 2 + .2),
+      P('inner', 0, 0, 0, side, h - .07, long, BELOW, { skin: 'felt' }), P('frontL', 0, 0, long / 2 - .01, side, h - .08, 1, BELOW, { skin: 'felt' }), P('frontR', 0, 0, long / 2 - .01, side, h - .08, 1, BELOW, { skin: 'felt' }),
+      ...(['behindL', 'behindR'] as const).map(geo => P(geo, 0, 0, -long / 2 + .01, side, h - .08, 1, BELOW, { skin: 'felt', r: Math.PI })),
+      ...bed(.12, .02, '#9c5146'),
+    ],
+    sheet: [
+      ...[0, Math.PI].flatMap(r => [P('sheet', 0, edge, 0, wide, h - edge, d, CLOTH, { skin: 'felt', r }), snow('sheetsnow', 0, edge, 0, wide, h - edge, d, { skin: 'felt', r })]),
+      ...[-1, 1].flatMap(s => [-1, 0, 1].flatMap(at => { const z = at * end * .95; return [...peg(s * (wide + .16), z, s), rope(s * (wide + .01), edge + .015, at * end * .97, s * (wide + .15), .12, z, .009)]; })),
+    ],
+  };
 };
 
 // Loggers lived in such a tent for whole winters: walls, a roof that is tied to rails, and a stove with a pipe
-const loggers = (): Part[] => {
+export const loggersTent = (): Part[] => {
   const h = .96, d = 1.12, end = d / 2, wide = .6, edge = .33, side = .49, long = 1, front = long / 2, CLOTH = '#e2d6b4', BELOW = '#d3c6a0', rail = .66, high = .38;
   const stove = { x: .2, z: .08 }, pipe = .035;
   return [
@@ -53,8 +57,3 @@ const loggers = (): Part[] => {
     ...bed(-.24, -.02, '#9c5146'), P('timber', -.24, .2, .2, .07, .3, .07, '#8a8c5e', { skin: 'felt', tilt: Math.PI / 2 }), ...[-1, 1].map(s => P('ring', -.24 + s * .08, .2, .2, .072, .04, .072, '#6b4a35', { skin: 'felt', tilt: Math.PI / 2 })),
   ];
 };
-
-// everything else around the tent stays as it is in the camp
-const around = CAMP.filter(({ x, z }) => ![TENT, PILE, BOARDS].some(at => at.x === x && at.z === z)).flatMap(({ parts, x = 0, z = 0 }) => move(parts, x, 0, z)).concat(move(logs(), .68, 0, -.8, .85), move(timbers(), BOARDS.x, 0, BOARDS.z, .1));
-export const TENTS: Record<string, Part[]> = Object.fromEntries(Object.entries({ 'sheet over strong poles': move(heavy(), 0, 0, 0, .14), 'loggers with a stove': move(loggers(), 0, 0, 0, .12) })
-  .map(([name, tent]) => [name, [...around, ...move(tent, TENT.x, 0, TENT.z)]]));

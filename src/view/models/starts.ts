@@ -1,7 +1,17 @@
 // What may stand in the middle of the island at the beginning: the first home and the store of everything, only in the gallery. The front looks along +z.
-import { BALLOON, CAMP, rope, tent } from './camp';
+import { BALLOON, CAMP, CANVAS, STRIPE, TENT } from './camp';
+import { rope } from './goods';
 import { P, snow, type Part } from './parts';
+import { loggersTent } from './tents';
 import { arch, barrel, BEAM, boards, bush, campfire, chimney, crate, door, flag, HONEY, lantern, logs, LOGS, move, pile, pot, QUARTER, roof, sack, slope, STONE, volume, WHITE, windowOn, yard } from './town';
+
+const poles = (h: number, d: number) => [-1, 1].map(s => P('cyl', 0, h * .53, s * (d / 2 + .03), .022, h * 1.1, .022, BEAM));
+// a tent whose ridge goes along z, open at the front
+const tent = (w: number, h: number, d: number): Part[] => [
+  P('gable', 0, 0, 0, w, h, d, CANVAS), snow('gable', 0, h * .42, 0, w * .62, h * .62, d * 1.02), ...[-.36, -.12, .12, .36].map(at => P('gable', 0, 0, at * d, w * 1.015, h * 1.012, d * .11, STRIPE)),
+  P('gable', 0, 0, d / 2, w * .5, h * .8, .03, '#4a3a33'), ...[-1, 1].map(s => P('blade', s * w * .22, h * .3, d / 2 + .03, .07, h * .6, .04, CANVAS, { tilt: s * .32 })),
+  ...poles(h, d),
+];
 
 const camp = (): Part[] => CAMP.slice(1).flatMap(({ parts, x = 0, z = 0 }) => move(parts, x, 0, z));
 
@@ -59,3 +69,6 @@ const hall = (): Part[] => {
 };
 
 export const STARTS: Record<string, Part[]> = Object.fromEntries(Object.entries({ 'tent camp': camp, 'balloon that has landed': balloon, 'log storehouse': storehouse, 'house with a shed': farm, 'little hall': hall }).map(([name, build]) => [name, [...yard(1.3), ...build()]]));
+// the camp with each of the detailed tents
+const without = CAMP.filter(({ x, z }) => x !== TENT.x || z !== TENT.z).flatMap(({ parts, x = 0, z = 0 }) => move(parts, x, 0, z));
+export const TENTS: Record<string, Part[]> = { 'sheet over strong poles': [...yard(1.3), ...camp()], 'loggers with a stove': [...without, ...move(loggersTent(), TENT.x, 0, TENT.z, .12)] };

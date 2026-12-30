@@ -1,11 +1,14 @@
 // Things that lie in the camp, made as finely as the tents. The shapes are in view/soft.ts, the wood is painted in view/finish.ts
 import { rng } from '../../game/random';
-import { rope } from './camp';
 import { P, snow, type Part } from './parts';
 
-const TIMBER = '#8f5b45';
+const TIMBER = '#8f5b45', ROPE = '#b59a6c';
 export const CORD = '#c9b48a';
 
+export const rope = (x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, thick = .009): Part => {
+  const dx = x2 - x1, dy = y2 - y1, dz = z2 - z1, flat = Math.hypot(dx, dz);
+  return P('cyl', (x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2, thick, Math.hypot(flat, dy), thick, ROPE, { r: Math.atan2(dx, dz), rx: Math.atan2(flat, dy) });
+};
 // a pole from a to b
 export const timber = (a: number[], b: number[], thick: number, c = TIMBER): Part => ({ ...rope(a[0], a[1], a[2], b[0], b[1], b[2], thick), geo: 'timber', c, skin: 'timber' });
 // a soft shadow on the ground under something
